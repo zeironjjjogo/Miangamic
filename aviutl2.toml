@@ -26,7 +26,3 @@ source = "i18n/ja-JP.Miangamic.ini"
 [artifacts.miangamic-i18n_EN]
 destination = "Plugin/miangamic/i18n/en.Miangamic.ini"
 source = "i18n/en.Miangamic.ini"
-
-[artifacts.miangamic-i18n_zhs]
-destination = "Plugin/miangamic/i18n/zh-Hans-CH.Miangamic.ini"
-source = "i18n/zh-Hans-CH.Miangamic.ini"

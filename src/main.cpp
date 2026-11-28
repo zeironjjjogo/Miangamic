@@ -30,7 +30,7 @@ LOG_HANDLE* logger = NULL;
 CONFIG_HANDLE *config = NULL;
 
 wchar_t wcsTableInfoBuf[128] = { 0 };
-wchar_t wcsMenuTextBuf[4][256] = { 0 };
+wchar_t wcsMenuTextBuf[2][256] = { 0 };
 
 EXPORT uint32_t RequiredVersion(void)
 {
@@ -51,15 +51,21 @@ EXPORT void InitializeLogger(LOG_HANDLE *handle)
 {
     logger = handle;
     logger->info(logger, L"InitializeLogger");
-    InitLGR("./" PROJECT_NAME ".log");
-    SetOutputTarget({
-        LGR_DEBUG,
-        &wrappedInfo
-    });
-    SetOutputTarget({
-        LGR_ERROR,
-        &wrappedMSGBOX
-    });
+    // InitLGR("./" PROJECT_NAME ".log");
+    // SetOutputTarget({
+    //     LGR_DEBUG,
+    //     &wrappedInfo
+    // });
+    // SetOutputTarget({
+    //     LGR_ERROR,
+    //     &wrappedMSGBOX
+    // });
+
+    // SetTargetOutputFuction(LGR_ERROR, wrappedMSGBOX);
+    SetTargetOutputFuction(LGR_INFO, wrappedInfo);
+    FILE *logfp = fopen("./" PROJECT_NAME ".log", "a");
+    if (logfp == NULL) return;
+    SetTargetOutputStream(LGR_DEBUG, logfp);
 }
 
 EXPORT void InitializeConfig(CONFIG_HANDLE *config_handle)
@@ -107,6 +113,7 @@ EXPORT void UninitializePlugin(void)
 {
     UninitializeI18n();
     UninitLGR();
+    CloseTargetOutputStream();
     logger->info(logger, L"UninitializePlugin");
 }
 
@@ -183,11 +190,6 @@ static bool CheckEmpty(EDIT_SECTION * edit_section, int *layer, int *frame, int 
 
 static LPCSTR GetAliasFromCurrentObject(EDIT_SECTION * edit_section)
 {
-    // OBJECT_HANDLE hObj = edit_section->get_selected_object(0);
-    // if (hObj == nullptr) {
-    //     logger->error(logger, L"Failed to get selected object.");
-    //     return NULL;
-    // }
     OBJECT_HANDLE hObj = edit_section->get_focus_object();
     if (hObj == nullptr) {
         logger->error(logger, L"Failed to get selected object.");
@@ -312,13 +314,14 @@ static LPADLPSZ GetTexts(FILE * fp, size_t *n_lines) {
 
     while (fgets(lineTop, memRemain, fp) != NULL)
     {
+        size_t lineLen = strlen(lineTop); // amount of characters (without '\0') equals size of after removed '\n'.
         if (severed) {
             severed = false;
+        } else if (lineLen == 1 && *lineTop == '\n') {
+            continue; 
         } else {
             (*n_lines)++;
         }
-
-        size_t lineLen = strlen(lineTop); // amount of characters (without '\0') equals size of after removed '\n'.
 
         _snwprintf_s(logBuf, 256, L"Line: %zu\tn_str: %zu", *n_lines, lineLen);
         logger->verbose(logger, logBuf);
@@ -411,61 +414,6 @@ static bool CreateTextsFromArr(EDIT_SECTION *edit, size_t n_line, LPADLPSZ arr, 
     return result;
 }
 
-// static void main_routine(EDIT_SECTION * edit_section, bool srcIsObj)
-// {
-//     constexpr size_t MAX_PATH_LEN = 256;
-//     wchar_t filepath[MAX_PATH_LEN] = { 0 };
-
-//     if (AskFileName(filepath, MAX_PATH_LEN) == NULL) {
-//         MessageBoxW(NULL, L"Failed to get file path.", L"Miangamic:ERROR", MB_OK);
-//         return;
-//     }
-//     logger->info(logger, L"Successfully get file name.");
-
-//     FILE * fp = _wfopen(filepath, L"r");
-//     if (fp == NULL) {
-//         MessageBoxW(NULL, L"Failed to open the file.", L"Miangamic:ERROR", MB_OK);
-//         return;
-//     }
-//     logger->info(logger, L"Successfully open the file.");
-
-//     int length = 60;
-//     bool withHeader = !srcIsObj && strcmp(getConfig("options", "wHeader"), "true") == 0;
-
-//     wchar_t alias_name[256] = { 0 };
-//     if (withHeader)
-//     {
-//         if (!ReadHeader(fp, &length, alias_name)) {
-//             fclose(fp);
-//             MessageBoxW(NULL, L"Failed to read header.", L"Miangamic:ERROR", MB_OK);
-//             return;
-//         }
-//         logger->info(logger, L"Successfully read the header line.");
-//     }
-
-//     int cur_layer = edit_section->info->layer, cur_frame = edit_section->info->frame;
-//     wchar_t curpos[128] = { 0 };
-//     _snwprintf_s(curpos, 128, L"Layer: %d, Frame: %d.", cur_layer, cur_frame);
-//     logger->verbose(logger, curpos);
-
-//     LPCSTR alias = srcIsObj ? GetAliasFromCurrentObject(edit_section) : GetAliasFromDefaultObject(edit_section, cur_layer, cur_frame, length);
-//     if (alias == NULL) {
-//         fclose(fp);
-//         MessageBoxW(NULL, L"Failed to get alias.", L"Miangamic:ERROR", MB_OK);
-//         return;
-//     }
-//     logger->info(logger, L"Successfully get the alias script.");
-
-//     int n_failed = CreateTexts(edit_section, fp, alias, cur_layer, cur_frame, length);
-    
-//     fclose(fp);
-
-//     wchar_t message[128] = { 0 };
-//     _snwprintf_s(message, _TRUNCATE, L"Failed to create %d objects.", n_failed);
-
-//     MessageBoxW(NULL, message, L"Miangamic", MB_OK);
-// }
-
 static void InsertAtPlaceholder(EDIT_SECTION * edit, bool extendsAlias)
 {
     OBJECT_HANDLE hPlaceholder = edit->get_focus_object();
@@ -545,10 +493,8 @@ static void InsertAtPlaceholder(EDIT_SECTION * edit, bool extendsAlias)
 EXPORT void RegisterPlugin(HOST_APP_TABLE* host)
 {
     setlocale(LC_ALL, "");
-    // host->register_layer_menu(GetI18nText(wcsMenuTextBuf[0], 256, "MENU", withHeader == 0 ? "menu0a" : "menu0"), [](EDIT_SECTION *edit_section) { main_routine(edit_section, false); });
-    // host->register_object_menu(GetI18nText(wcsMenuTextBuf[1], 256, "MENU", "menu1"), [](EDIT_SECTION *edit_section) { main_routine(edit_section, true); });
-    host->register_object_menu(GetI18nText(wcsMenuTextBuf[2], 256, "MENU", "menu2"), [](EDIT_SECTION *edit) { InsertAtPlaceholder(edit, false); });
-    host->register_object_menu(GetI18nText(wcsMenuTextBuf[3], 256, "MENU", "menu3"), [](EDIT_SECTION *edit) { InsertAtPlaceholder(edit, true); });
+    host->register_object_menu(GetI18nText(wcsMenuTextBuf[0], 256, "MENU", "menu0"), [](EDIT_SECTION *edit) { InsertAtPlaceholder(edit, false); });
+    host->register_object_menu(GetI18nText(wcsMenuTextBuf[1], 256, "MENU", "menu1"), [](EDIT_SECTION *edit) { InsertAtPlaceholder(edit, true); });
 
     logger->info(logger, L"RegisterPlugin");
 }

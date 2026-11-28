@@ -40,7 +40,7 @@ inline int IsNullINIConfigs(const PINICONFIGS pINIConfigs)
 
 typedef size_t BSIZE_T, NSTR_T, AMOUNT_T;
 
-typedef wchar_t const * const ERRMSG;
+typedef const wchar_t *ERRMSG;
 
 typedef struct INIParamLineAttr
 {
@@ -66,4 +66,4 @@ typedef struct INISectionLineAttr
 ERRMSG GetErrMsg();
 void ReadINI(FILE *fp, PINICONFIGS pConfigs);
 void FreeConfigs(PINICONFIGS pConfigs);
-char const * const GetValue(const PINICONFIGS pConfigs, const char *section, const char *key);
+const char *GetValue(const PINICONFIGS pConfigs, const char *section, const char *key);

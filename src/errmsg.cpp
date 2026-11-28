@@ -2,7 +2,7 @@
 
 #include "../include/lgr.h"
 
-void showLastWINAPIError(const wchar_t const *msgFmt)
+void showLastWINAPIError(const wchar_t *msgFmt)
 {
     wchar_t *msgBuf = NULL;
     DWORD err = GetLastError();
@@ -18,15 +18,20 @@ void showLastWINAPIError(const wchar_t const *msgFmt)
         NULL
     ) == 0)
     {
-        LGR_LOGF(LGR_ERROR, L"Failed to format WINAPI error (code: %d). << \"%s\"", err, msgFmt);
+        // LGR_LOGF(LGR_ERROR, L"Failed to format WINAPI error (code: %d). << \"%s\"", err, msgFmt);
+        LGRFE(L"Failed to format WINAPI error (code: %d). << \"%s\"", err, msgFmt);
         return;
     }
 
-    LGR_LOGF(LGR_ERROR, msgFmt, msgBuf);
+    // LGR_LOGF(LGR_ERROR, msgFmt, msgBuf);
+    if (msgFmt == NULL)
+    {
+        LGRE(msgBuf);
+    }
+    else
+    {
+        LGRFE(msgFmt, msgBuf);
+    }
+    
     LocalFree(msgBuf);
-}
-
-void showErrnoError(errno_t err, const wchar_t const *msgFmt)
-{
-    LGR_LOGF(LGR_ERROR, msgFmt, _wcserror(err));
 }

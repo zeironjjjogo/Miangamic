@@ -46,11 +46,12 @@ void verboseAsSjis(const char *lpszStr, void (*log)(wchar_t *)) {
     free(wcsBuf);
 }
 
-wchar_t *mbs2wcs(wchar_t *wcsDst, size_t dstSizeInWords, const char const *mbsSrc)
+wchar_t *mbs2wcs(wchar_t *wcsDst, size_t dstSizeInWords, const char * const mbsSrc)
 {
     if (mbsSrc == NULL)
     {
-        LGR_LOG(LGR_ERROR, L"The passed source string is null.");
+        // LGR_LOG(LGR_ERROR, L"The passed source string is null.");
+        LGRE(L"The passed source string is null.");
         return NULL;
     }
     int cwStrLen = MultiByteToWideChar(CP_UTF8, 0, mbsSrc, -1, NULL, 0);
@@ -61,7 +62,8 @@ wchar_t *mbs2wcs(wchar_t *wcsDst, size_t dstSizeInWords, const char const *mbsSr
     wchar_t *cnvBuf = (wchar_t *)malloc(cwStrLen * sizeof(wchar_t));
     if (cnvBuf == NULL)
     {
-        LGR_LOGF(LGR_ERROR, L"Failed to allocate memories for conversion.");
+        // LGR_LOGF(LGR_ERROR, L"Failed to allocate memories for conversion.");
+        LGRE(L"Failed to allocate memories for conversion.");
         return NULL;
     }
     cwStrLen = MultiByteToWideChar(CP_UTF8, 0, mbsSrc, -1, cnvBuf, cwStrLen);
@@ -81,7 +83,8 @@ wchar_t *mbs2wcs(wchar_t *wcsDst, size_t dstSizeInWords, const char const *mbsSr
     else if (cwNormedLen > dstSizeInWords)
     {
         free(cnvBuf);
-        LGR_LOGF(LGR_ERROR, L"The passed buffer is not enough to align text: \"%hs\".", mbsSrc);
+        // LGR_LOGF(LGR_ERROR, L"The passed buffer is not enough to align text: \"%hs\".", mbsSrc);
+        LGRFE(L"The passed buffer is not enough to align text: \"%hs\".", mbsSrc);
         return NULL;
     }
     cwNormedLen = NormalizeString(NormalizationC, cnvBuf, -1, wcsDst, dstSizeInWords);

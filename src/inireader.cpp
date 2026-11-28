@@ -10,17 +10,17 @@
 
 wchar_t errMsg[1024] = { 0 };
 
+ERRMSG GetErrMsg()
+{
+    return errMsg;
+}
+
 void SetErrMsg(const wchar_t *msg, ...)
 {
     va_list va;
     va_start(va, msg);
     _vsnwprintf_s(errMsg, 1024, 1023, msg, va);
     va_end(va);
-}
-
-ERRMSG GetErrMsg()
-{
-    return errMsg;
 }
 
 void ClearErrMsg(void)
@@ -45,23 +45,7 @@ static void *resizeMem(size_t sizeofElement, size_t *nElements, void *src)
     return tmp;
 }
 
-// static size_t resizeStrBuf(BSIZE_T *nBytes, const char **src)
-// {
-//     size_t nSrc = *nBytes;
-//     *nBytes = nSrc + (nSrc >> 2);
-//     char *tmp = (char *)malloc((*nBytes) * sizeof(char));
-//     if (tmp == NULL)
-//     {
-//         *nBytes = nSrc;
-//         return 0;
-//     }
-//     strcpy_s(tmp, *nBytes, *src);
-//     free(*src);
-//     *src = tmp;
-//     return *nBytes;
-// }
-
-static void scanINIParamLine(const char *const line, INIPLA *pPla)
+static void scanINIParamLine(const char *line, INIPLA *pPla)
 {
     const char *semicolon = strchr(line, ';');
     const char *equre = strchr(line, '=');
@@ -77,7 +61,7 @@ static void scanINIParamLine(const char *const line, INIPLA *pPla)
     // if "line" is invalid, all PLA values are set to "line".
 }
 
-static void scanINISectionLine(const char *const line, INISLA *pSla)
+static void scanINISectionLine(const char *line, INISLA *pSla)
 {
     const char *l_bracket = strchr(line, '[');
     const char *r_bracket = strchr(line, ']');
@@ -92,138 +76,29 @@ static void scanINISectionLine(const char *const line, INISLA *pSla)
     pSla->lineEnd = l_bracket && r_bracket && l_bracket < r_bracket ? (cr ? cr : (lf ? lf : null)) : line;
 }
 
-static int hasNamePLA(const INIPLA * const pPla)
+static int hasNamePLA(const INIPLA *pPla)
 {
     return (pPla->nameEnd - pPla->lineStart) > 0;
 }
-static int hasValuePLA(const INIPLA * const pPla)
+static int hasValuePLA(const INIPLA *pPla)
 {
     return (pPla->lineEnd - pPla->valStart) > 0;
 }
-
-static int hasNameSLA(const INISLA * const pSla)
-{
-    return (pSla->nameEnd - pSla->nameStart) > 0;
-}
-
-static int isValidPLA(const INIPLA * const pPla)
+static int isValidPLA(const INIPLA *pPla)
 {
     return (pPla->lineEnd - pPla->lineStart) > 0 && hasNamePLA(pPla);
 }
 
-static int isValidSLA(const INISLA * const pSla)
+static int hasNameSLA(const INISLA *pSla)
+{
+    return (pSla->nameEnd - pSla->nameStart) > 0;
+}
+static int isValidSLA(const INISLA *pSla)
 {
     return (pSla->lineEnd - pSla->lineStart) > 0 && hasNameSLA(pSla);
 }
 
-// // Returns amount of allocated parameters.
-// BSIZE_T CreateSection(char *line, PSECTION pDstSection) ERR_HANDLED
-// {
-//     BSIZE_T nameSize = 64;
-//     NSTR_T nameLen = nameSize - 1;
-//     char *name = (char *)malloc(nameSize * sizeof(char));
-//     if (name == NULL)
-//     {
-//         SetErrMsg(L"Could not create a section because memory alloction for a name failed.\nLine: %hs", line);
-//         *pDstSection = NULLSECTION;
-//         return 0;
-//     }
-
-//     char const *start = strchr(line, '[') + 1;
-//     char const *end = strchr(line, ']');
-//     assert(start != 1 && end != NULL && (end - start) > 0);
-
-//     int pos_name = 0;
-//     // for (pos_name = 0; line[pos_name + 1] != ']'; pos_name++)
-//     for (pos_name = 0; (start + pos_name) < end; pos_name++)
-//     {
-//         if (nameLen <= pos_name)
-//         {
-//             if (!resizeStrBuf(&nameSize, &name))
-//             {
-//                 break;
-//             }
-//             nameLen = nameSize - 1;
-//         }
-//         name[pos_name] = line[pos_name + 1];
-//     }
-//     name[pos_name] = '\0';
-
-//     AMOUNT_T n_alloc_params = 8;
-
-//     SECTION section = {
-//         name,
-//         n_alloc_params,
-//         0,
-//         (PARAMS)calloc(n_alloc_params, sizeof(PARAMETER))
-//     };
-
-//     if (section.params == NULL)
-//     {
-//         free(name);
-//         SetErrMsg(L"Could not create a section because memory alloction for parameters failed.\nLine: %hs", line);
-//         *pDstSection = NULLSECTION;
-//         return 0;
-//     }
-
-//     ClearErrMsg();
-//     *pDstSection = section;
-//     return pDstSection->n_alloc_params;
-// } 
-
-// PPARAM CreateParameter(char const *line, PPARAM pDstParam) ERR_HANDLED
-// {
-//     BSIZE_T nameSize = 64, valueSize = 128;
-//     NSTR_T nameLen = nameSize - 1, valueLen = valueSize - 1;
-
-//     PARAMETER param = {
-//         (char *)malloc(nameSize * sizeof(char)),
-//         (char *)malloc(valueSize * sizeof(char))
-//     };
-
-//     if (param.name == NULL || param.value == NULL)
-//     {
-//         SetErrMsg(L"Could not create a section because memory allocation faild.\nLine: %hs", line);
-//         *pDstParam = NULLPARAM;
-//         return NULL;
-//     }
-
-//     size_t iName = 0, iValue = 0;
-//     for (iName = 0; line[iName] != '='; iName++)
-//     {
-//         if (iName >= nameLen)
-//         {
-//             if (!resizeStrBuf(&nameSize, &(param.name)))
-//             {
-//                 break;
-//             }
-//             nameLen = nameSize - 1;
-//         }
-//         param.name[iName] = line[iName];
-//     }
-//     param.name[iName] = '\0';
-
-//     char const *valueTop = line + iName + 1;
-//     for (iValue = 0; valueTop[iValue] != '\n' && valueTop[iValue] != '\0'; iValue++)
-//     {
-//         if (iValue >= valueLen)
-//         {
-//             if (!resizeStrBuf(&valueSize, &(param.value)))
-//             {
-//                 break;
-//             }
-//             valueLen = valueSize - 1;
-//         }
-//         param.value[iValue] = valueTop[iValue];
-//     }
-//     param.value[iValue] = '\0';
-
-//     ClearErrMsg();
-//     *pDstParam = param;
-//     return pDstParam;
-// }
-
-void CreateSectionFromSLA(const INISLA * const pSla, PSECTION pDstSection) ERR_HANDLED
+void CreateSectionFromSLA(const INISLA *pSla, PSECTION pDstSection) ERR_HANDLED
 {
     size_t default_n_alloc_params = 8;
     size_t len_name = SLA_NAME_LEN(pSla);
@@ -255,7 +130,7 @@ void CreateSectionFromSLA(const INISLA * const pSla, PSECTION pDstSection) ERR_H
     *pDstSection = section;
 }
 
-void CreateParameterFromPLA(const INIPLA * const pPla, PPARAM pDstParam) ERR_HANDLED
+void CreateParameterFromPLA(const INIPLA *pPla, PPARAM pDstParam) ERR_HANDLED
 {
     size_t len_name = PLA_NAME_LEN(pPla), len_val = PLA_VAL_LEN(pPla);
     PARAMETER param = {
@@ -427,7 +302,7 @@ void ReadINI(FILE *fp, PINICONFIGS pConfigs)
     }
 }
 
-char const * const GetValue(const PINICONFIGS pConfigs, const char *section, const char *name)
+const char *GetValue(const PINICONFIGS pConfigs, const char *section, const char *name)
 {
     for (int i = 0; i < pConfigs->n_sections; i++)
     {
