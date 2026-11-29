@@ -1,18 +1,22 @@
-#include "../include/i18n.h"
+#include "./i18n.h"
+
 #include <Windows.h>
 #include <crtdbg.h>
 
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "../include/inireader.h"
-#include "../include/lgr.h"
-#include "../include/covenc.h"
-#include "../include/errmsg.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-#define ERR_HANDLED [[err_handled]]             // don't need error-handling on caller. When returned invalid values, please return to your caller.
-#define ERR_NOHANDLEABLE [[err_nohandleable]]   // can't catch any errors in this function, please check some return value.
-#define ERR_PLZHANDLE [[err_plzhandle]]         // This function might returns unified value, please check some return values because it is more than efficient.
+#include "./inireader.h"
+#include "../lgr/lgr.h"
+#include "../covenc.h"
+
+#define ERR_HANDLED //[[err_handled]]             // don't need error-handling on caller. When returned invalid values, please return to your caller.
+#define ERR_NOHANDLEABLE //[[err_nohandleable]]   // can't catch any errors in this function, please check some return value.
+#define ERR_PLZHANDLE //[[err_plzhandle]]         // This function might returns unified value, please check some return values because it is more than efficient.
 
 INICONFIGS ini = { 0, 0, 0 };
 
@@ -38,7 +42,7 @@ static wchar_t *conv2cwstr(const WSTRWL wswl)
     if (IS_EMPTY_WSTRWL(wswl)) return NULL;
     wchar_t *cwstr = (wchar_t *)malloc((wswl.len + 1) * sizeof(wchar_t));
     if (cwstr == NULL) {
-        LGRFE(L"RuntimeError: Failed to allocate memories.");
+        LGRE(L"RuntimeError: Failed to allocate memories.");
         return NULL;
     }
         errno_t err = wcsncpy_s(cwstr, wswl.len + 1, wswl.top, wswl.len);
@@ -540,11 +544,11 @@ ERR_HANDLED static wchar_t *copyLangTag(wchar_t *dstLangTag, size_t dstSizeInWor
     return dstLangTag;
 }
 
-DBG_STATIC int getPreffered(const wchar_t *fileLangTag, const PCZZWSTR langsPreffered, size_t nLangs)
+int getPreffered(const wchar_t *fileLangTag, const PCZZWSTR langsPreffered, size_t nLangs)
 {
     int prefLevel = 0;
     const wchar_t *lang = langsPreffered;
-    LANGTAGINFO filelti = {};
+    LANGTAGINFO filelti = { 0 };
     // if (scanLocaleStrNew(fileLangTag, &filelti) <= 0)
     if (getLangTagInfo(fileLangTag, &filelti) == 0)
     {
@@ -567,13 +571,13 @@ DBG_STATIC int getPreffered(const wchar_t *fileLangTag, const PCZZWSTR langsPref
     for (int i = 0; i < nLangs; i++)
     {
         int score = 0;
-        LANGTAGINFO preflti = {};
+        LANGTAGINFO preflti = { 0 };
         // if (scanLocaleStrNew(lang, &preflti) <= 0)
         if (getLangTagInfo(lang, &preflti) == 0)
         {
             // LGR_LOGF(LGR_CRITICAL, L"Failed to scan a language tag from WINAPI: %s", lang);
             LGRFW(L"RuntimeError: Failed to scan a language tag from WINAPI: %s", lang);
-            if (*(lang = getNextPZZWSTRElement(lang)) == L'\0') break;
+            if ((lang = getNextPZZWSTRElement(lang))[0] == L'\0') break;
             continue;
         }
 
@@ -582,7 +586,7 @@ DBG_STATIC int getPreffered(const wchar_t *fileLangTag, const PCZZWSTR langsPref
         LGRFD(L"FileTag: %s, UserTag: %s, Earned score: %d", fileLangTag, lang, score);
         prefLevel = score > prefLevel ? score : prefLevel;
 
-        if (*(lang = getNextPZZWSTRElement(lang)) == L'\0') break;
+        if ((lang = getNextPZZWSTRElement(lang))[0] == L'\0') break;
     }
 
     return prefLevel;
@@ -590,9 +594,9 @@ DBG_STATIC int getPreffered(const wchar_t *fileLangTag, const PCZZWSTR langsPref
 
 ERR_PLZHANDLE errno_t setINIPath(const wchar_t *lpwszDllDirPath, const wchar_t *lpwszINIFileName)
 {
-    errno_t err = wcscpy_s(INIFilePath, lpwszDllDirPath);
+    errno_t err = wcscpy_s(INIFilePath, _countof(INIFilePath), lpwszDllDirPath);
     if (lpwszINIFileName == NULL || err != 0) return err;
-    err = wcscat_s(INIFilePath, lpwszINIFileName);
+    err = wcscat_s(INIFilePath, _countof(INIFilePath), lpwszINIFileName);
     return err;
 }
 
@@ -609,7 +613,7 @@ ERR_HANDLED static errno_t findLangFile()
         return 256;
     }
 
-    err = wcscpy_s(lpwQueryPath, lpwDirPath);
+    err = wcscpy_s(lpwQueryPath, _countof(lpwQueryPath), lpwDirPath);
     if (err != 0)
     {
         // LGR_LOG(LGR_ERROR, _wcserror(err));
@@ -625,7 +629,7 @@ ERR_HANDLED static errno_t findLangFile()
         return err;
     }
 
-    err = wcscat_s(lpwQueryPath, L"*.Miangamic.ini");
+    err = wcscat_s(lpwQueryPath, _countof(lpwQueryPath), L"*.Miangamic.ini");
     if (err != 0)
     {
         // LGR_LOG(LGR_ERROR, _wcserror(err));
@@ -755,11 +759,19 @@ const wchar_t *GetI18nText(wchar_t *buf, size_t sizeInWords, const char *section
     }
 
     if (mbs2wcs(buf, sizeInWords, val) == NULL)
+    // size_t iRet = 0;
+    // errno_t err = 0;
+    // if ((err = mbstowcs_s(&iRet, buf, sizeInWords, val, _TRUNCATE)) != 0)
     {
         // LGR_LOGF(LGR_ERROR, L"Failed to convert string: %hs", val);
         LGRFE(L"Failed to convert string: %hs", val);
+        // LGRFE(L"Failed to convert string: %hs (%s)", val, _wcserror(err));
         return buf;
     }
 
     return buf;
 }
+
+#ifdef __cplusplus
+}
+#endif

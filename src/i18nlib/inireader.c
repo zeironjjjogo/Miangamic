@@ -1,4 +1,4 @@
-#include "../include/inireader.h"
+#include "./inireader.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,6 +9,14 @@
 #define ERR_HANDLED
 
 wchar_t errMsg[1024] = { 0 };
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+const PARAMETER NULLPARAM = { NULL, NULL };
+const SECTION NULLSECTION = { NULL, 0, 0, NULL };
+const INICONFIGS NULLCONFIG = { 0, 0, NULL };
 
 ERRMSG GetErrMsg()
 {
@@ -199,12 +207,13 @@ void ReadINI(FILE *fp, PINICONFIGS pConfigs)
         *pConfigs = NULLCONFIG;
         return;
     }
-
-    *pConfigs = {
-        n_alloc_secs,
-        0,
-        mem
+    INICONFIGS cnf = {
+        .n_alloc_sections = n_alloc_secs,
+        .n_sections = 0,
+        .sections = mem
     };
+
+    *pConfigs = cnf;
 
     PSECTION pCurSection = NULL;
     while (fgets(buf, 1024, fp) != NULL)
@@ -319,3 +328,7 @@ const char *GetValue(const PINICONFIGS pConfigs, const char *section, const char
     }
     return NULL;
 }
+
+#ifdef __cplusplus
+}
+#endif

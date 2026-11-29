@@ -1,18 +1,20 @@
 #include <Windows.h>
 #include <crtdbg.h>
 
-#include <cstdio>
-#include <cstdlib>
-#include <cstdint>
-#include <clocale>
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <locale.h>
 
 #include <aviutl2_sdk/plugin2.h>
 #include <aviutl2_sdk/logger2.h>
 #include <aviutl2_sdk/config2.h>
 
-#include "../include/covenc.h"
-#include "../include/i18n.h"
-#include "../include/lgr.h"
+extern "C" {
+#include "./covenc.h"
+#include "./i18nlib/i18n.h"
+#include "./lgr/lgr.h"
+}
 
 #define EXPORT extern "C" __declspec(dllexport)
 
@@ -24,9 +26,9 @@
 #define MSGBOXINFO(msg) MessageBoxW(NULL, msg, PROJECT_NAMEW L": Info", MB_OK)
 #define MSGBOXERR(msg) MessageBoxW(NULL, msg, PROJECT_NAMEW L": Error", MB_OK)
 
-typedef char * LPADLPSZ;
+typedef char *LPADLPSZ;
 
-LOG_HANDLE* logger = NULL;
+LOG_HANDLE *logger = NULL;
 CONFIG_HANDLE *config = NULL;
 
 wchar_t wcsTableInfoBuf[128] = { 0 };
@@ -37,41 +39,49 @@ EXPORT uint32_t RequiredVersion(void)
     return 2010301;
 }
 
-static void wrappedInfo(const wchar_t *msg)
+static void wrappedLogger(LGR_LEVEL level, const wchar_t *msg)
 {
-    logger->info(logger, msg);
+    switch (level)
+    {
+    case LGR_DEBUG:
+        logger->verbose(logger, msg);
+        break;
+    case LGR_INFO:
+        logger->info(logger, msg);
+        break;
+    case LGR_WARNING:
+        logger->warn(logger, msg);
+        break;
+    case LGR_ERROR:
+    case LGR_CRITICAL:
+        logger->error(logger, msg);
+    default:
+        break;
+    }
 }
 
-static void wrappedMSGBOX(const wchar_t *msg)
-{
-    MSGBOXERR(msg);
-}
+static void wrappedVerbose(const wchar_t *msg) { logger->verbose(logger, msg); }
+// static void wrappedMSGBOX(const wchar_t *msg)
+// {
+//     MSGBOXERR(msg);
+// }
 
 EXPORT void InitializeLogger(LOG_HANDLE *handle)
 {
     logger = handle;
-    logger->info(logger, L"InitializeLogger");
-    // InitLGR("./" PROJECT_NAME ".log");
-    // SetOutputTarget({
-    //     LGR_DEBUG,
-    //     &wrappedInfo
-    // });
-    // SetOutputTarget({
-    //     LGR_ERROR,
-    //     &wrappedMSGBOX
-    // });
 
-    // SetTargetOutputFuction(LGR_ERROR, wrappedMSGBOX);
-    SetTargetOutputFuction(LGR_INFO, wrappedInfo);
+    SetTargetOutputFuction(LGR_DEBUG, &wrappedLogger);
+
     FILE *logfp = fopen("./" PROJECT_NAME ".log", "a");
-    if (logfp == NULL) return;
-    SetTargetOutputStream(LGR_DEBUG, logfp);
+    if (logfp != NULL)
+    {
+        SetTargetOutputStream(LGR_DEBUG, logfp);
+    }
 }
 
 EXPORT void InitializeConfig(CONFIG_HANDLE *config_handle)
 {
     config = config_handle;
-    logger->info(logger, L"InitializeConfig");
 }
 
 EXPORT bool InitializePlugin(DWORD version)
@@ -90,34 +100,31 @@ EXPORT bool InitializePlugin(DWORD version)
         logger->error(logger, err);
         return false;
     }
-    logger->info(logger, L"InitializePlugin");
+
     return true;
 }
 
-EXPORT COMMON_PLUGIN_TABLE * GetCommonPluginTable(void)
+EXPORT COMMON_PLUGIN_TABLE *GetCommonPluginTable(void)
 {
-    if (GetI18nText(wcsTableInfoBuf, 128, "TABLE", "info") == NULL)
+    if (GetI18nText(wcsTableInfoBuf, _countof(wcsTableInfoBuf), "TABLE", "info") == NULL)
     {
         _snwprintf_s(wcsTableInfoBuf, _TRUNCATE, L"Insert text objects at once.");
     }
+
     static COMMON_PLUGIN_TABLE table = {
         PROJECT_NAMEW,
         wcsTableInfoBuf ? wcsTableInfoBuf : L"Insert text objects at once."
     };
-    if (logger)
-        logger->info(logger, L"GetCommonPluginTable");
     return &table;
 }
 
 EXPORT void UninitializePlugin(void)
 {
     UninitializeI18n();
-    UninitLGR();
     CloseTargetOutputStream();
-    logger->info(logger, L"UninitializePlugin");
 }
 
-static wchar_t * AskFileName(wchar_t * buffer, size_t n_str)
+static wchar_t *AskFileName(wchar_t *buffer, size_t n_str)
 {
     OPENFILENAMEW ofn = { 0 };
     ofn.lStructSize = sizeof(OPENFILENAMEW);
@@ -127,121 +134,121 @@ static wchar_t * AskFileName(wchar_t * buffer, size_t n_str)
     return GetOpenFileNameW(&ofn) ? buffer : NULL;
 }
 
-static bool ReadHeader(FILE * fp, int * length, wchar_t alias[256])
-{
-    if (fp == NULL) {
-        logger->error(logger, L"fp was NULL.");
-        return false;
-    }
+// static bool ReadHeader(FILE *fp, int *length, wchar_t alias[256])
+// {
+//     if (fp == NULL) {
+//         logger->error(logger, L"fp was NULL.");
+//         return false;
+//     }
 
-    constexpr size_t MAX_LINE_LEN = 256;
-    wchar_t line[MAX_LINE_LEN];
+//     constexpr size_t MAX_LINE_LEN = 256;
+//     wchar_t line[MAX_LINE_LEN];
 
-    if (fgetws(line, MAX_LINE_LEN - 1, fp) == NULL) {
-        logger->error(logger, L"Failed to get header line.");
-        return false;
-    }
-    logger->info(logger, L"Successfully get the header line.");
+//     if (fgetws(line, MAX_LINE_LEN - 1, fp) == NULL) {
+//         logger->error(logger, L"Failed to get header line.");
+//         return false;
+//     }
+//     logger->info(logger, L"Successfully get the header line.");
 
-    if (_snwscanf_s(line, 256 * sizeof(wchar_t), L"%d", length) == EOF) {
-        logger->error(logger, L"Failed to get length.");
-        return false;
-    }
-    logger->info(logger, L"Successfully get length.");
+//     if (_snwscanf_s(line, 256 * sizeof(wchar_t), L"%d", length) == EOF) {
+//         logger->error(logger, L"Failed to get length.");
+//         return false;
+//     }
+//     logger->info(logger, L"Successfully get length.");
 
-    wchar_t *pos;
-    if ((pos = wcsrchr(line, L' ')) == NULL) {
-        logger->error(logger, L"A spece is not found in the header line.");
-        return false;
-    }
-    logger->info(logger, L"Successfully get first position of alias name.");
+//     wchar_t *pos;
+//     if ((pos = wcsrchr(line, L' ')) == NULL) {
+//         logger->error(logger, L"A spece is not found in the header line.");
+//         return false;
+//     }
+//     logger->info(logger, L"Successfully get first position of alias name.");
 
-    errno_t result;
-    if ((result = wcsncpy_s(alias, 256, pos + 1, _TRUNCATE)) != 0 && result != STRUNCATE) {
-        wchar_t bf[128] = { 0 };
-        _snwprintf_s(bf, 128, L"Error: %d; Failed to copy alias name.\n%s", result, alias);
-        logger->error(logger, bf);
-        return false;
-    }
-    logger->info(logger, L"Successfully aligned alias name to variable.");
+//     errno_t result;
+//     if ((result = wcsncpy_s(alias, 256, pos + 1, _TRUNCATE)) != 0 && result != STRUNCATE) {
+//         wchar_t bf[128] = { 0 };
+//         _snwprintf_s(bf, 128, L"Error: %d; Failed to copy alias name.\n%s", result, alias);
+//         logger->error(logger, bf);
+//         return false;
+//     }
+//     logger->info(logger, L"Successfully aligned alias name to variable.");
 
-    return true;
-}
+//     return true;
+// }
 
-static bool CheckEmpty(EDIT_SECTION * edit_section, int *layer, int *frame, int *length)
-{
-    OBJECT_HANDLE hObj = edit_section->find_object(*layer, *frame);
-    if (hObj == nullptr) return true;
-    wchar_t logBuf[128] = { 0 };
-    int end_frame = *frame + *length;
-    OBJECT_LAYER_FRAME olf = edit_section->get_object_layer_frame(hObj);
-    _snwprintf_s(logBuf, 128, L"choise:%d:%d-%d/found:%d:%d-%d", *layer, *frame, end_frame, olf.layer, olf.start, olf.end);
-    logger->verbose(logger, logBuf);
-    if (end_frame < olf.start) return true;
-    // [~~~~~~~]
-    //     [~~]
-    if (olf.start < end_frame) {
-        *frame = olf.end + 1;
-        return CheckEmpty(edit_section, layer, frame, length);
-    }
-    MessageBoxW(NULL, L"Unknown range detected...", L"CheckEmpty", MB_OK);
-    return false;
-}
+// static bool CheckEmpty(EDIT_SECTION * edit_section, int *layer, int *frame, int *length)
+// {
+//     OBJECT_HANDLE hObj = edit_section->find_object(*layer, *frame);
+//     if (hObj == nullptr) return true;
+//     wchar_t logBuf[128] = { 0 };
+//     int end_frame = *frame + *length;
+//     OBJECT_LAYER_FRAME olf = edit_section->get_object_layer_frame(hObj);
+//     _snwprintf_s(logBuf, 128, L"choise:%d:%d-%d/found:%d:%d-%d", *layer, *frame, end_frame, olf.layer, olf.start, olf.end);
+//     logger->verbose(logger, logBuf);
+//     if (end_frame < olf.start) return true;
+//     // [~~~~~~~]
+//     //     [~~]
+//     if (olf.start < end_frame) {
+//         *frame = olf.end + 1;
+//         return CheckEmpty(edit_section, layer, frame, length);
+//     }
+//     MessageBoxW(NULL, L"Unknown range detected...", L"CheckEmpty", MB_OK);
+//     return false;
+// }
 
-static LPCSTR GetAliasFromCurrentObject(EDIT_SECTION * edit_section)
-{
-    OBJECT_HANDLE hObj = edit_section->get_focus_object();
-    if (hObj == nullptr) {
-        logger->error(logger, L"Failed to get selected object.");
-        return NULL;
-    }
-    return edit_section->get_object_alias(hObj);
-}
+// static LPCSTR GetAliasFromCurrentObject(EDIT_SECTION * edit_section)
+// {
+//     OBJECT_HANDLE hObj = edit_section->get_focus_object();
+//     if (hObj == nullptr) {
+//         logger->error(logger, L"Failed to get selected object.");
+//         return NULL;
+//     }
+//     return edit_section->get_object_alias(hObj);
+// }
 
-static LPCSTR GetAliasFromDefaultObject(EDIT_SECTION * edit_section, int layer, int frame, int length)
-{
-    if (!CheckEmpty(edit_section, &layer, &frame, &length)) return NULL;
-    OBJECT_HANDLE hObj = edit_section->create_object(L"テキスト", layer, frame, length);
-    if (hObj == nullptr) return NULL;
-    LPCSTR alias = edit_section->get_object_alias(hObj);
-    edit_section->delete_object(hObj);
-    return alias;
-}
+// static LPCSTR GetAliasFromDefaultObject(EDIT_SECTION * edit_section, int layer, int frame, int length)
+// {
+//     if (!CheckEmpty(edit_section, &layer, &frame, &length)) return NULL;
+//     OBJECT_HANDLE hObj = edit_section->create_object(L"テキスト", layer, frame, length);
+//     if (hObj == nullptr) return NULL;
+//     LPCSTR alias = edit_section->get_object_alias(hObj);
+//     edit_section->delete_object(hObj);
+//     return alias;
+// }
 
-static void RemoveLastN(char * str)
-{
-    int len = strlen(str);
-    if (str[len - 1] == '\n') str[len - 1] = '\0';
-}
+// static void RemoveLastN(char * str)
+// {
+//     int len = strlen(str);
+//     if (str[len - 1] == '\n') str[len - 1] = '\0';
+// }
 
-static int CreateTexts(EDIT_SECTION * edit_section, FILE * fp, LPCSTR alias, int layer, int frame, int length)
-{
-    int i = 0, n_result = 0, next_frame = frame;
-    char buffer[1024] = { 0 };
-    wchar_t logBuf[256] = { 0 };
-    while (fgets(buffer, 1024, fp) != NULL) {
-        i++;
-        _snwprintf_s(logBuf, _TRUNCATE, L"%d %d %d", layer, next_frame, length);
-        logger->verbose(logger, logBuf);
-        if (!CheckEmpty(edit_section, &layer, &next_frame, &length)) continue;
-        OBJECT_HANDLE hObj = edit_section->create_object_from_alias(alias, layer, next_frame, length);
-        if (hObj == nullptr) continue;
-        RemoveLastN(buffer);
-        if (edit_section->set_object_item_value(hObj, L"テキスト", L"テキスト", buffer)) {
-            n_result++;
-        }
-        next_frame += length;
-    }
-    return i - n_result;
-}
+// static int CreateTexts(EDIT_SECTION * edit_section, FILE * fp, LPCSTR alias, int layer, int frame, int length)
+// {
+//     int i = 0, n_result = 0, next_frame = frame;
+//     char buffer[1024] = { 0 };
+//     wchar_t logBuf[256] = { 0 };
+//     while (fgets(buffer, 1024, fp) != NULL) {
+//         i++;
+//         _snwprintf_s(logBuf, _TRUNCATE, L"%d %d %d", layer, next_frame, length);
+//         logger->verbose(logger, logBuf);
+//         if (!CheckEmpty(edit_section, &layer, &next_frame, &length)) continue;
+//         OBJECT_HANDLE hObj = edit_section->create_object_from_alias(alias, layer, next_frame, length);
+//         if (hObj == nullptr) continue;
+//         RemoveLastN(buffer);
+//         if (edit_section->set_object_item_value(hObj, L"テキスト", L"テキスト", buffer)) {
+//             n_result++;
+//         }
+//         next_frame += length;
+//     }
+//     return i - n_result;
+// }
 
 static bool StartsWith(const char *str, const char *pattern) {
     if (str == NULL || pattern == NULL) {
-        logger->error(logger, L"Parameter includes NULL.");
+        LGRE(L"Passed arguments include NULL.");
         return false;
     }
     if (strlen(str) < strlen(pattern)) {
-        logger->error(logger, L"An argument \'pattern\' is longer than \'str\'.");
+        LGRE(L"Passed arguments \"str\" is shorter than \"pattern\".");
         return false;
     }
     bool isMatched = true;
@@ -266,11 +273,10 @@ static char *StandardizeAlias(LPCSTR alias)
     int dsti = 0, srci = 0;
     bool isNextNewLine = false;
     bool doesCopyNextChar = true;
-    constexpr char const *PATTERN = "frame=";
-    size_t LEN_PATTERN = strlen(PATTERN);
+    const char PATTERN[] = "frame=";
 
     for (srci = 0; alias[srci] != NULL; srci++) {
-        if (isNextNewLine && (len - srci) >= LEN_PATTERN && StartsWith((alias + srci), PATTERN)) {
+        if (isNextNewLine && (len - srci) >= _countof(PATTERN) && StartsWith((alias + srci), PATTERN)) {
             doesCopyNextChar = false;
             logger->verbose(logger, L"key=frame detected");
         }
@@ -290,21 +296,21 @@ static char *StandardizeAlias(LPCSTR alias)
     return buf;
 }
 
-static LPADLPSZ GetTexts(FILE * fp, size_t *n_lines) {
+static LPADLPSZ GetTexts(FILE *fp, size_t *n_lines) {
     if (fp == NULL) {
-        logger->error(logger, L"An argument \"fp\" is NULL.");
+        // logger->error(logger, L"An argument \"fp\" is NULL.");
+        LGRE(L"An argument \"fp\" is NULL.");
         return NULL;
     }
     *n_lines = 0;
 
-    size_t bufferSize = 32;
+    size_t bufferSize = 256;
     size_t currentPos = 0;
-
-    wchar_t logBuf[256] = { 0 };
 
     LPADLPSZ buffer = (LPADLPSZ)calloc(bufferSize, sizeof(char));
     if (buffer == NULL) {
-        logger->error(logger, L"Failed to allocate memories.");
+        // logger->error(logger, L"Failed to allocate memories.");
+        LGRE(L"Failed to allocate memories.");
         return buffer;
     }
 
@@ -323,8 +329,9 @@ static LPADLPSZ GetTexts(FILE * fp, size_t *n_lines) {
             (*n_lines)++;
         }
 
-        _snwprintf_s(logBuf, 256, L"Line: %zu\tn_str: %zu", *n_lines, lineLen);
-        logger->verbose(logger, logBuf);
+        // _snwprintf_s(logBuf, 256, L"Line: %zu\tn_str: %zu", *n_lines, lineLen);
+        // logger->verbose(logger, logBuf);
+        LGRFD(L"Line: %zu\tn_str: %zu", *n_lines, lineLen);
 
         currentPos += lineLen;
         memRemain -= lineLen;
@@ -338,12 +345,14 @@ static LPADLPSZ GetTexts(FILE * fp, size_t *n_lines) {
             LPADLPSZ tmp = (LPADLPSZ)calloc(newSize, sizeof(char));
             if (tmp == NULL) {
                 free(buffer);
-                logger->error(logger, L"Failed to re-allocate memories.");
+                // logger->error(logger, L"Failed to re-allocate memories.");
+                LGRE(L"Failed to re-allocate memories.");
                 return NULL;
             }
 
-            _snwprintf_s(logBuf, 256, L"Using: %zuB(%.1f%%), To alloc: %zuB", currentPos, 100.f * currentPos / bufferSize, newSize);
-            logger->verbose(logger, logBuf);
+            // _snwprintf_s(logBuf, 256, L"Using: %zuB(%.1f%%), To alloc: %zuB", currentPos, 100.f * currentPos / bufferSize, newSize);
+            // logger->verbose(logger, logBuf);
+            LGRFI(L"Using: %zuB(%.1f%%), To alloc: %zuB", currentPos, 100.f * currentPos / bufferSize, newSize);
             
             memcpy_s(tmp, newSize, buffer, currentPos);
             free(buffer);
@@ -352,18 +361,20 @@ static LPADLPSZ GetTexts(FILE * fp, size_t *n_lines) {
             lineTop = buffer + currentPos - lineLen;
             memRemain = bufferSize - currentPos;
 
-            _snwprintf_s(logBuf, 256, L"Re-alloceted using: %zuB(%.1f%%)", currentPos, 100.f * currentPos / bufferSize);
-            logger->verbose(logger, logBuf);
+            // _snwprintf_s(logBuf, 256, L"Re-alloceted using: %zuB(%.1f%%)", currentPos, 100.f * currentPos / bufferSize);
+            // logger->verbose(logger, logBuf);
+            LGRFI(L"Re-alloceted using: %zuB(%.1f%%)", currentPos, 100.f * currentPos / bufferSize);
         }
 
         LPADLPSZ nullPos = lineTop + lineLen;
         if (*(nullPos - 1) != '\n')
         {
             if (feof(fp)) {
-                verboseAsSjis(beforeLineTop ? beforeLineTop : lineTop, [](wchar_t *wcs) { logger->verbose(logger, wcs); });
+                verboseAsSjis(beforeLineTop ? beforeLineTop : lineTop, &wrappedVerbose);
                 break;
             }
-            logger->info(logger, L"severed");
+            // logger->info(logger, L"severed");
+            LGRD(L"line severed");
             severed = true;
             beforeLineTop = lineTop;
             lineTop = nullPos;
@@ -373,7 +384,7 @@ static LPADLPSZ GetTexts(FILE * fp, size_t *n_lines) {
         *(nullPos - 1) = '\0';
         nullPos--;
 
-        verboseAsSjis(beforeLineTop ? beforeLineTop : lineTop, [](wchar_t *wcs) { logger->verbose(logger, wcs); });
+        verboseAsSjis(beforeLineTop ? beforeLineTop : lineTop, &wrappedVerbose);
 
         _ASSERT_EXPR(nullPos + 1 == buffer + currentPos, "nullpos missed");
         beforeLineTop = NULL;
@@ -390,18 +401,20 @@ static bool CreateTextsFromArr(EDIT_SECTION *edit, size_t n_line, LPADLPSZ arr, 
     LPADLPSZ line = arr;
     OBJECT_HANDLE *handles = (OBJECT_HANDLE *)calloc(n_line, sizeof(OBJECT_HANDLE));
     if (handles == NULL) {
+        LGRE(L"Failed to allocate memories for array of handles.");
         return false;
     }
 
     for (int i = 0; i < n_line; i++) {
         size_t lineLen = strlen(line);
         int start = frame + i * lengthPerLine;
-        auto hObj = (alias == NULL) ? edit->create_object(L"テキスト", layer, start, lengthPerLine) : edit->create_object_from_alias(alias, layer, start, lengthPerLine);
+        OBJECT_HANDLE hObj = (alias == NULL) ? edit->create_object(L"テキスト", layer, start, lengthPerLine) : edit->create_object_from_alias(alias, layer, start, lengthPerLine);
         if (hObj != NULL) {
             edit->set_object_item_value(hObj, L"テキスト", L"テキスト", line);
             logger->verbose(logger, L"object created");
             handles[i] = hObj;
         } else {
+            logger->verbose(logger, L"Failed to create object");
             result = false;
             for (int j = 0; j < i; j++) {
                 edit->delete_object(handles[j]);
@@ -414,17 +427,17 @@ static bool CreateTextsFromArr(EDIT_SECTION *edit, size_t n_line, LPADLPSZ arr, 
     return result;
 }
 
-static void InsertAtPlaceholder(EDIT_SECTION * edit, bool extendsAlias)
+static void InsertAtPlaceholder(EDIT_SECTION *edit, bool extendsAlias)
 {
     OBJECT_HANDLE hPlaceholder = edit->get_focus_object();
     if (hPlaceholder == NULL) {
-        // MSGBOXERR(L"オブジェクトが選択されていません。");
+        LGRE(L"No focused object to replace is found.");
         MSGBOXERR(config->get_language_text(config, PROJECT_NAMEW, L"オブジェクトが選択されていません。"));
         return;
     }
 
     if (extendsAlias && edit->find_effect(hPlaceholder, L"テキスト") == NULL) {
-        // MSGBOXERR(L"テキスト以外のオブジェクトを継承することはできません。");
+        LGRE(L"The focused object has not テキスト effect.");
         MSGBOXERR(config->get_language_text(config, PROJECT_NAMEW, L"テキスト以外のオブジェクトを継承することはできません。"));
         return;
     }
@@ -433,17 +446,18 @@ static void InsertAtPlaceholder(EDIT_SECTION * edit, bool extendsAlias)
     wchar_t wszFilepath[SIZE_FILEPATH] = { 0 };
     if (AskFileName(wszFilepath, SIZE_FILEPATH) == NULL)
     {
+        LGRE(L"User canceled dialog or some error ocurred.");
         return;
     }
 
     FILE *fp = _wfopen(wszFilepath, L"r");
     if (fp == NULL) {
-        // MSGBOXERR(L"ファイルを開けませんでした。");
+        LGRFE(L"Failed to open the file: \"%s\".", wszFilepath);
         MSGBOXERR(config->get_language_text(config, PROJECT_NAMEW, L"ファイルを開けませんでした。"));
-
         return;
     }
-    logger->info(logger, L"Successfully open the file.");
+    LGRFD(L"Successfully open the file: \"%s\".", wszFilepath);
+    // logger->info(logger, L"Successfully open the file.");
 
     size_t n_lines = 0;
     LPADLPSZ arr = GetTexts(fp, &n_lines);
@@ -452,14 +466,17 @@ static void InsertAtPlaceholder(EDIT_SECTION * edit, bool extendsAlias)
 
     if (arr == NULL) {
         // MSGBOXERR(L"ファイルを読み込めませんでした。");
+        LGRFE(L"Failed to read the file: \"%s\".", wszFilepath);
         MSGBOXERR(config->get_language_text(config, PROJECT_NAMEW, L"ファイルを読み込めませんでした。"));
         return;
     }
     // From this line, Require to free "arr"
-    logger->info(logger, L"Successfully read the file.");
+    // logger->info(logger, L"Successfully read the file.");
+    LGRFI(L"Successfully read the file: \"%s\".",  wszFilepath);
 
     if (n_lines <= 0) {
         // MSGBOXERR(L"ファイルの中身が空でした。");
+        LGRFE(L"The file: \"%s\" is empty.");
         MSGBOXERR(config->get_language_text(config, PROJECT_NAMEW, L"ファイルの中身が空でした。"));
         free(arr);
         return;
@@ -473,6 +490,7 @@ static void InsertAtPlaceholder(EDIT_SECTION * edit, bool extendsAlias)
 
     if (length < n_lines) {
         // MSGBOXERR(L"選択されたオブジェクトが短く、置き換えに足りません。");
+        LGRFE(L"The selected object is short to replace.");
         MSGBOXERR(config->get_language_text(config, PROJECT_NAMEW, L"選択されたオブジェクトが短く、置き換えに足りません。"));
         free(arr);
         return;
@@ -484,17 +502,19 @@ static void InsertAtPlaceholder(EDIT_SECTION * edit, bool extendsAlias)
     if (!result) {
         edit->create_object_from_alias(alias, olf.layer, olf.start, length);
         // MSGBOXERR(L"オブジェクトの作成に失敗しました。");
+        LGRE(L"Failed to create some objects.");
         MSGBOXERR(config->get_language_text(config, PROJECT_NAMEW, L"オブジェクトの作成に失敗しました。"));
-    }
+    } else LGRI(L"Successfully create objects and replace.");
     free(arr);
     if (stdAlias != NULL) free(stdAlias);
 }
 
+static void menu0_callback(EDIT_SECTION *edit) { InsertAtPlaceholder(edit, false); }
+static void menu1_callback(EDIT_SECTION *edit) { InsertAtPlaceholder(edit, true); }
+
 EXPORT void RegisterPlugin(HOST_APP_TABLE* host)
 {
     setlocale(LC_ALL, "");
-    host->register_object_menu(GetI18nText(wcsMenuTextBuf[0], 256, "MENU", "menu0"), [](EDIT_SECTION *edit) { InsertAtPlaceholder(edit, false); });
-    host->register_object_menu(GetI18nText(wcsMenuTextBuf[1], 256, "MENU", "menu1"), [](EDIT_SECTION *edit) { InsertAtPlaceholder(edit, true); });
-
-    logger->info(logger, L"RegisterPlugin");
+    host->register_object_menu(GetI18nText(wcsMenuTextBuf[0], _countof(wcsMenuTextBuf[0]), "MENU", "menu0"), &menu0_callback);
+    host->register_object_menu(GetI18nText(wcsMenuTextBuf[1], _countof(wcsMenuTextBuf[1]), "MENU", "menu1"), &menu1_callback);
 }

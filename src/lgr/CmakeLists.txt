@@ -1,0 +1,4 @@
+cmake_minimum_required(VERSION 4.3)
+project(Miangamic_lgr LANGUAGES C)
+add_library(Miangamic_lgr STATIC lgr.c)
+target_include_directories(Miangamic_lgr PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

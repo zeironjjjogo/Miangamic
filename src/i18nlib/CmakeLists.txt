@@ -1,0 +1,4 @@
+cmake_minimum_required(VERSION 4.3)
+project(Miangamic_i18nlib LANGUAGES C)
+add_library(Miangamic_i18nlib STATIC inireader.c i18n.c)
+target_include_directories(Miangamic_i18nlib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

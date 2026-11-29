@@ -1,10 +1,14 @@
-#include "../include/covenc.h"
+#include "./covenc.h"
 
 #include <Windows.h>
+
 #include <stdlib.h>
 
-#include "../include/lgr.h"
-#include "../include/errmsg.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include "./lgr/lgr.h"
 
 char *mbsUtf82wcsSjis(const char *mbsUtf8Str) {
     const size_t len_mbsUtf8Str = strlen(mbsUtf8Str) + 1;
@@ -31,7 +35,7 @@ char *mbsUtf82wcsSjis(const char *mbsUtf8Str) {
     return mbsSjisStr;
 }
 
-void verboseAsSjis(const char *lpszStr, void (*log)(wchar_t *)) {
+void verboseAsSjis(const char *lpszStr, void (*log)(const wchar_t *)) {
     char *sjisStr = mbsUtf82wcsSjis(lpszStr);
     if (sjisStr == NULL) return;
     size_t len = strlen(sjisStr), iRet;
@@ -46,7 +50,7 @@ void verboseAsSjis(const char *lpszStr, void (*log)(wchar_t *)) {
     free(wcsBuf);
 }
 
-wchar_t *mbs2wcs(wchar_t *wcsDst, size_t dstSizeInWords, const char * const mbsSrc)
+wchar_t *mbs2wcs(wchar_t *wcsDst, size_t dstSizeInWords, const char *mbsSrc)
 {
     if (mbsSrc == NULL)
     {
@@ -95,3 +99,7 @@ wchar_t *mbs2wcs(wchar_t *wcsDst, size_t dstSizeInWords, const char * const mbsS
     }
     return wcsDst;
 }
+
+#ifdef __cplusplus
+}
+#endif

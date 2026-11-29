@@ -2,12 +2,15 @@
 
 #include <stdio.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 typedef struct parameter {
     char *name;
     char *value;
 } PARAMETER;
 typedef PARAMETER *PPARAM, *PARAMS;
-const PARAMETER NULLPARAM = { NULL, NULL };
+extern const PARAMETER NULLPARAM;
 inline int IsNullParam(const PARAMETER p)
 {
     return (p.name == NULL || p.value == NULL);
@@ -20,7 +23,7 @@ typedef struct section {
     struct parameter *params;
 } SECTION;
 typedef SECTION *PSECTION;
-const SECTION NULLSECTION = { NULL, 0, 0, NULL };
+extern const SECTION NULLSECTION;
 inline int IsNullSection(const SECTION s)
 {
     return (s.name == NULL && s.n_alloc_params == 0 && s.n_params == 0 && s.params == NULL);
@@ -32,7 +35,7 @@ typedef struct iniConfigs {
     struct section *sections;
 } INICONFIGS;
 typedef INICONFIGS *PINICONFIGS;
-const INICONFIGS NULLCONFIG = { 0, 0, NULL };
+extern const INICONFIGS NULLCONFIG;
 inline int IsNullINIConfigs(const PINICONFIGS pINIConfigs)
 {
     return (pINIConfigs->n_alloc_sections == 0 && pINIConfigs->n_sections == 0 && pINIConfigs->sections == NULL);
@@ -67,3 +70,7 @@ ERRMSG GetErrMsg();
 void ReadINI(FILE *fp, PINICONFIGS pConfigs);
 void FreeConfigs(PINICONFIGS pConfigs);
 const char *GetValue(const PINICONFIGS pConfigs, const char *section, const char *key);
+
+#ifdef __cplusplus
+}
+#endif
