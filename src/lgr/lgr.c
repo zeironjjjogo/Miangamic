@@ -14,7 +14,7 @@ const wchar_t *LGR_LEVEL_STRINGFIES[] = {
     L"CRITICAL"
 };
 
-const wchar_t *lgr_format = L"[%s] [%s@%d(%s)]: %s";
+const wchar_t *lgr_format = L"[%s] [%s @%d(%s)]: %s";
 
 #ifdef __cplusplus
 extern "C" {
@@ -92,12 +92,10 @@ void showLastWINAPIError(const wchar_t *msgFmt)
         NULL
     ) == 0)
     {
-        // LGR_LOGF(LGR_ERROR, L"Failed to format WINAPI error (code: %d). << \"%s\"", err, msgFmt);
         LGRFE(L"Failed to format WINAPI error (code: %d). << \"%s\"", err, msgFmt);
         return;
     }
 
-    // LGR_LOGF(LGR_ERROR, msgFmt, msgBuf);
     if (msgFmt == NULL)
     {
         LGRE(msgBuf);

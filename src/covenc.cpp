@@ -54,7 +54,6 @@ wchar_t *mbs2wcs(wchar_t *wcsDst, size_t dstSizeInWords, const char *mbsSrc)
 {
     if (mbsSrc == NULL)
     {
-        // LGR_LOG(LGR_ERROR, L"The passed source string is null.");
         LGRE(L"The passed source string is null.");
         return NULL;
     }
@@ -66,7 +65,6 @@ wchar_t *mbs2wcs(wchar_t *wcsDst, size_t dstSizeInWords, const char *mbsSrc)
     wchar_t *cnvBuf = (wchar_t *)malloc(cwStrLen * sizeof(wchar_t));
     if (cnvBuf == NULL)
     {
-        // LGR_LOGF(LGR_ERROR, L"Failed to allocate memories for conversion.");
         LGRE(L"Failed to allocate memories for conversion.");
         return NULL;
     }
@@ -87,7 +85,6 @@ wchar_t *mbs2wcs(wchar_t *wcsDst, size_t dstSizeInWords, const char *mbsSrc)
     else if (cwNormedLen > dstSizeInWords)
     {
         free(cnvBuf);
-        // LGR_LOGF(LGR_ERROR, L"The passed buffer is not enough to align text: \"%hs\".", mbsSrc);
         LGRFE(L"The passed buffer is not enough to align text: \"%hs\".", mbsSrc);
         return NULL;
     }

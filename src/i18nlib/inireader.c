@@ -274,7 +274,6 @@ void ReadINI(FILE *fp, PINICONFIGS pConfigs)
                 break;
             }
 
-
             if (pCurSection->n_params >= pCurSection->n_alloc_params)
             {
                 void *tmp = resizeMem(sizeof(PARAMETER), &(pCurSection->n_alloc_params), pCurSection->params);
@@ -285,17 +284,8 @@ void ReadINI(FILE *fp, PINICONFIGS pConfigs)
                     return;
                 }
                 pCurSection->params = (PARAMS)tmp;
-
-                // if (!resizeMem(sizeof(PARAMETER), &(pCurSection->n_alloc_params), &(pCurSection->params)))
-                // {
-                //     // on Failed to allocate memories.
-                //     SetErrMsg(L"Could not append a parameter because memory lacking occurred.\nLine: %hs", buf);
-                //     FreeConfigs(pConfigs);
-                //     return;
-                // }
             }
 
-            // if (CreateParameter(buf, &(pCurSection->params[pCurSection->n_params])) == NULL)
             CreateParameterFromPLA(&pla, &(pCurSection->params[pCurSection->n_params]));
             if (IsNullParam(pCurSection->params[pCurSection->n_params]))
             {
