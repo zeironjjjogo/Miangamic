@@ -6,6 +6,9 @@
 #include <stdarg.h>
 #include <assert.h>
 
+#include "inistructures.h"
+#include "iniutils.h"
+
 #define ERR_HANDLED
 
 wchar_t errMsg[1024] = { 0 };
@@ -317,6 +320,201 @@ const char *GetValue(const PINICONFIGS pConfigs, const char *section, const char
         }
     }
     return NULL;
+}
+
+int INIRead(FILE *fp, CONFIGURE *pConfig)
+{
+    if (fp == NULL || pConfig == NULL || !initConfigure(pConfig))
+    {
+        return 0;
+    }
+
+    int sereved = 0;
+    wchar_t buf[1024];
+    FILE *tmp = NULL;
+    N_SECTION *pCurSection = NULL;
+    wchar_t *result = NULL;
+
+    while ((result = fgetws(buf, _countof(buf), fp)) != NULL || sereved)
+    {
+        wchar_t *token = buf;
+        if (existsSentinel(buf) == NULL && feof(fp) == 0)
+        {
+            sereved = 1;
+            if (tmp == NULL)
+            {
+                tmp = tmpfile();
+                if (tmp == NULL)
+                {
+                    freeConfigure(pConfig);
+                    return 0;
+                }
+            }
+            fputws(buf, tmp);
+            buf[0] = L'\0';
+            continue;
+        }
+
+        if (tmp != NULL && sereved)
+        {
+            if (result != NULL) fputws(buf, tmp);
+            fseek(tmp, 0L, SEEK_END);
+            size_t lineSize = ftell(tmp);
+            token = malloc(lineSize + sizeof(wchar_t));
+            if (token == NULL)
+            {
+                fclose(tmp);
+                freeConfigure(pConfig);
+                return 0;
+            }
+            rewind(tmp);
+            fgetws(token, (lineSize / sizeof(wchar_t)) + 1, tmp);
+            fclose(tmp);
+            tmp = NULL;
+            sereved = 0;
+        }
+
+        if (isEmptyLine(token) || isCommentLine(token))
+        {
+            if (token != buf) free(token);
+            buf[0] = L'\0';
+
+            continue;
+        }
+        else if (isValidSection(token))
+        {
+            if (pConfig->len >= pConfig->count)
+            {
+                if (!resizeSections(pConfig))
+                {
+                    if (token != buf) free(token);
+                    freeConfigure(pConfig);
+                    return 0;
+                }
+            }
+            pCurSection = &pConfig->sections[pConfig->len];
+            if (!initSection(pCurSection, getSectionNameLen_(token) + 1))
+            {
+                if (token != buf) free(token);
+                freeConfigure(pConfig);
+                return 0;
+            }
+            copySectionName_(pCurSection->name, getSectionNameLen_(token) + 1, token);
+            ++pConfig->len;
+        }
+        else if (isValidParameter(token))
+        {
+            if (pCurSection == NULL)
+            {
+                pCurSection = &pConfig->sections[pConfig->len];
+                if (!initSection(pCurSection, 1))
+                {
+                    if (token != buf) free(token);
+                    freeConfigure(pConfig);
+                    return 0;
+                }
+                copySectionName_(pCurSection->name, 1, L"");
+                ++pConfig->len;
+            }
+
+            if (pCurSection->len >= pCurSection->count)
+            {
+                if (!resizeParameters(pCurSection))
+                {
+                    if (token != buf) free(token);
+                    freeConfigure(pConfig);
+                    return 0;
+                }
+            }
+            N_PARAMETER *pCurParam = &pCurSection->params[pCurSection->len];
+            if (!initParameter(pCurParam, getParameterKeyLen_(token) + 1, getParameterValueLen_(token) + 1))
+            {
+                if (token != buf) free(token);
+                freeConfigure(pConfig);
+                return 0;
+            }
+            copyParameterKey_(pCurParam->key, getParameterKeyLen_(token) + 1, token);
+            copyParameterValue_(pCurParam->value, getParameterValueLen_(token) + 1, token);
+            ++pCurSection->len;
+        }
+
+        if (token != buf) free(token);
+        buf[0] = L'\0';
+    }
+    //     if (isSection(token))
+    //     {
+    //         if (pConfig->len >= pConfig->count)
+    //         {
+    //             if (!resizeSections(pConfig))
+    //             {
+    //                 if (token != buf) free(token);
+    //                 freeConfigure(pConfig);
+    //                 return 0;
+    //             }
+    //         }
+    //         pCurSection = &pConfig->sections[pConfig->len];
+    //         if (!initSection(pCurSection, getSectionNameLen(token) + 1))
+    //         {
+    //             if (token != buf) free(token);
+    //             freeConfigure(pConfig);
+    //             return 0;
+    //         }
+    //         copySectionName(pCurSection->name, getSectionNameLen(token) + 1, token);
+    //         ++pConfig->len;
+    //     }
+    //     else if (isParameter(token))
+    //     {
+    //         if (pCurSection == NULL)
+    //         {
+    //             pCurSection = &pConfig->sections[pConfig->len];
+    //             if (!initSection(pCurSection, 1))
+    //             {
+    //                 if (token != buf) free(token);
+    //                 free(pConfig);
+    //                 return 0;
+    //             }
+    //             copySectionName(pCurSection->name, 1, L"");
+    //             ++pConfig->len;
+    //         }
+
+    //         if (pCurSection->len >= pCurSection->count)
+    //         {
+    //             if (!resizeParameters(pCurSection))
+    //             {
+    //                 if (token != buf) free(token);
+    //                 freeConfigure(pConfig);
+    //                 return 0;
+    //             }
+    //         }
+    //         N_PARAMETER *pCurParam = &pCurSection->params[pCurSection->len];
+    //         if (!initParameter(pCurParam, getParameterKeyNameLen(token) + 1, getParameterValueNameLen(token) + 1))
+    //         {
+    //             if (token != buf) free(token);
+    //             freeConfigure(pConfig);
+    //             return 0;
+    //         }
+    //         copyKeyName(pCurParam->key, getParameterKeyNameLen(token) + 1, token);
+    //         copyValueName(pCurParam->value, getParameterValueNameLen(token) + 1, token);
+    //         ++pCurSection->len;
+    //     }
+        
+    //     if (token != buf) free(token);
+    //     buf[0] = L'\0';
+    // }
+    
+    if (tmp != NULL)
+    {
+        fclose(tmp);
+        tmp = NULL;
+    }
+
+    if (ferror(fp))
+    {
+        freeConfigure(pConfig);
+        return 0;
+    }
+
+    return 1;
 }
 
 #ifdef __cplusplus

@@ -2,6 +2,8 @@
 
 #include <stdio.h>
 
+#include "inistructures.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -61,6 +63,7 @@ void ReadINI(FILE *fp, PINICONFIGS pConfigs);
 void FreeConfigs(PINICONFIGS pConfigs);
 const char *GetValue(const PINICONFIGS pConfigs, const char *section, const char *key);
 
+int INIRead(FILE *fp, CONFIGURE *pConfig);
 #ifdef __cplusplus
 }
 #endif

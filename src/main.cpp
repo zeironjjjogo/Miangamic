@@ -10,10 +10,13 @@
 #include <aviutl2_sdk/logger2.h>
 #include <aviutl2_sdk/config2.h>
 
+#include <MiangamicDlg.h>
+
 extern "C" {
 #include "./covenc.h"
 #include "./i18nlib/i18n.h"
 #include "./lgr/lgr.h"
+#include "./ini/inireader.h"
 }
 
 #define EXPORT extern "C" __declspec(dllexport)
@@ -30,9 +33,13 @@ typedef char *LPADLPSZ;
 
 LOG_HANDLE *logger = NULL;
 CONFIG_HANDLE *config = NULL;
+EDIT_HANDLE *hEdit = NULL;
 
 wchar_t wcsTableInfoBuf[128] = { 0 };
 wchar_t wcsMenuTextBuf[2][256] = { 0 };
+wchar_t wcsConfigMenuTextBuf[128] = { 0 };
+
+HMODULE hDlgDLL = NULL;
 
 EXPORT uint32_t RequiredVersion(void)
 {
@@ -90,7 +97,16 @@ EXPORT bool InitializePlugin(DWORD version)
     }
 #endif
 
-    ERRMSG err = InitializeI18n();
+    wchar_t langTagBuf[32] = { 0 };
+    wchar_t *langTag = NULL;
+    FILE *fp = fopen("./Miangamic.ini", "r");
+    if (fp != NULL)
+    {
+        fgetws(langTagBuf, _countof(langTagBuf), fp);
+        langTag = langTagBuf;
+    }
+
+    ERRMSG err = InitializeI18n(langTag);
     if (err != NULL)
     {
         logger->error(logger, err);
@@ -416,12 +432,65 @@ static void InsertAtPlaceholder(EDIT_SECTION *edit, bool extendsAlias)
     if (stdAlias != NULL) free(stdAlias);
 }
 
+static void setLang(int i)
+{
+    const FOUNDFILES ffs = GetFoundFiles();
+    if (ffs.n_elem <= i) return;
+    MSGBOXINFO(ffs.arr[i]);
+    FILE *fp = fopen("./Miangamic.ini", "w");
+    if (fp == NULL) return;
+    fputws(ffs.arr[i], fp);
+    fclose(fp);
+}
+
 static void menu0_callback(EDIT_SECTION *edit) { InsertAtPlaceholder(edit, false); }
 static void menu1_callback(EDIT_SECTION *edit) { InsertAtPlaceholder(edit, true); }
+static void cnfmenu_callback(HWND hwnd, HINSTANCE dll_hinst)
+{
+    wchar_t wcsDlgComboBoxTitle[32];
+    const FOUNDFILES ffs = GetFoundFiles();
+    if (ffs.arr == NULL)
+    {
+        return;
+    }
+    else if (ffs.n_alloc == 0)
+    {
+        return;
+    }
+    
+    wchar_t **arr = (wchar_t **)calloc(ffs.n_elem, sizeof(wchar_t *));
+    if (arr == NULL) return;
+    for (int i = 0; i < ffs.n_elem; ++i)
+    {
+        arr[i] = ffs.arr[i];
+    }
+
+    DLGPARAMS params = {
+        GetI18nText(wcsDlgComboBoxTitle, _countof(wcsDlgComboBoxTitle), "DIALOG", "title"),
+        (const wchar_t **)arr,
+        (int)ffs.n_elem,
+        0,
+        &setLang
+    };
+    INT_PTR result = ShowDlg(&params);
+    free(arr);
+    if (result != IDOK)
+    {
+        (result == -1) ? LGRE(L"Failed to create a setting dialog.") : (void)0;
+        return;
+    }
+    // ShowDlg(GetI18nText(wcsDlgComboBoxTitle, _countof(wcsDlgComboBoxTitle), "DIALOG", "title"), (const wchar_t **)arr, ffs.n_elem, 0, dll_hinst, &setLang);
+    if (MessageBoxW(hwnd, L"Do you want this to Reboot?", L"Miangamic: Suggest", MB_OKCANCEL) == IDOK)
+    {
+        hEdit->restart_host_app();
+    }
+}
 
 EXPORT void RegisterPlugin(HOST_APP_TABLE* host)
 {
     setlocale(LC_ALL, "");
+    hEdit = host->create_edit_handle();
     host->register_object_menu(GetI18nText(wcsMenuTextBuf[0], _countof(wcsMenuTextBuf[0]), "MENU", "menu0"), &menu0_callback);
     host->register_object_menu(GetI18nText(wcsMenuTextBuf[1], _countof(wcsMenuTextBuf[1]), "MENU", "menu1"), &menu1_callback);
+    host->register_config_menu(GetI18nText(wcsConfigMenuTextBuf, _countof(wcsConfigMenuTextBuf), "MENU", "cnfmenu"), &cnfmenu_callback);
 }

@@ -1,0 +1,19 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"type": "cmake",
+			"label": "CMake: 構成",
+			"command": "configure",
+			"problemMatcher": [],
+			"detail": "CMake テンプレート 構成 タスク"
+		},
+		{
+			"type":"process",
+			"label": "aviutl2-cli (Debug)",
+			"command": "au2",
+			"args": ["dev"],
+			"detail": "aviutl2-cli launch"
+		}
+	]
+}

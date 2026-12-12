@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-#include "./inireader.h"
+#include "../ini/inireader.h"
 #include "../lgr/lgr.h"
 #include "../covenc.h"
 
@@ -36,6 +36,60 @@ typedef struct {
 #define IS_EMPTY_WSTRWL(x) ( (x).len == 0 || (x).top == NULL )
 
 wchar_t INIFilePath[MAX_PATH] = { 0 };
+
+// size_t g_n_FoundFiles = 0;
+// size_t g_n_allocedFoundFiles = 0;
+// LPFPNAME g_FoundFiles = NULL;
+FOUNDFILES g_FoundFiles = {
+    0,
+    0,
+    NULL
+};
+
+static int initFoundFile()
+{
+    g_FoundFiles.n_alloc = 4;
+    g_FoundFiles.arr = calloc(g_FoundFiles.n_alloc, sizeof(FPNAME));
+    if (g_FoundFiles.arr == NULL)
+    {
+        g_FoundFiles.n_alloc = 0;
+        return 0;
+    }
+    return 1;
+}
+
+static int setFoundFile(const FPNAME fileName)
+{
+    if (g_FoundFiles.arr == NULL && !initFoundFile())
+    {
+        return 0;
+    }
+
+    if (g_FoundFiles.n_alloc <= g_FoundFiles.n_elem)
+    {
+        size_t newSize = g_FoundFiles.n_alloc + (g_FoundFiles.n_alloc >> 1);
+        LPFPNAME tmp = calloc(newSize, sizeof(FPNAME));
+        if (tmp == NULL)
+        {
+            return 0;
+        }
+
+        wcsncpy_s(tmp, newSize, g_FoundFiles.arr, g_FoundFiles.n_elem);
+
+        g_FoundFiles.n_alloc = newSize;
+        free(g_FoundFiles.arr);
+        g_FoundFiles.arr = tmp;
+    }
+
+    wcsncpy_s(g_FoundFiles.arr[g_FoundFiles.n_elem], sizeof(g_FoundFiles.arr[g_FoundFiles.n_elem]), fileName, _TRUNCATE);
+    g_FoundFiles.n_elem++;
+    return 1;
+}
+
+const FOUNDFILES GetFoundFiles()
+{
+    return g_FoundFiles;
+}
 
 static wchar_t *conv2cwstr(const WSTRWL wswl)
 {
@@ -423,7 +477,7 @@ ERR_PLZHANDLE errno_t setINIPath(const wchar_t *lpwszDllDirPath, const wchar_t *
     return err;
 }
 
-ERR_HANDLED static errno_t findLangFile()
+ERR_HANDLED static errno_t findLangFile(const wchar_t *priorLangTag)
 {
     wchar_t lpwDirPath[MAX_PATH] = { 0 };
     wchar_t lpwQueryPath[MAX_PATH] = { 0 };
@@ -479,13 +533,17 @@ ERR_HANDLED static errno_t findLangFile()
         LGRFI(L"File found.: %s", ffd.cFileName);
         if (wcscmp(ffd.cFileName, L".") == 0 || wcscmp(ffd.cFileName, L"..") == 0) continue;
 
+        setFoundFile(ffd.cFileName);
+
         wchar_t langTagBuf[32] = { 0 };
         if (copyLangTag(langTagBuf, _countof(langTagBuf), ffd.cFileName) == NULL)
         {
             continue;
         }
 
-        int score = getPreffered(langTagBuf, languages, nLangs);
+        int isMatched = (priorLangTag != NULL) ? wcscmp(priorLangTag, ffd.cFileName) : -1;
+
+        int score = (isMatched == 0) ? 0xffffff : getPreffered(langTagBuf, languages, nLangs);
         if (score != -1 && score > preffered)
         {
             preffered = score;
@@ -518,14 +576,16 @@ ERR_HANDLED static errno_t findLangFile()
     return 0;
 }
 
-ERRMSG InitializeI18n(void)
+ERRMSG InitializeI18n(const wchar_t *priorLangTag)
 {
     if (!IsNullINIConfigs(&ini))
     {
         return L"Already initialized.";
     }
 
-    errno_t err = findLangFile();
+    initFoundFile();
+
+    errno_t err = findLangFile(priorLangTag);
     if (err != 0)
     {
         LGRE(L"Failed to find any i18n files.");
