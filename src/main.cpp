@@ -17,6 +17,7 @@ extern "C" {
 #include "./i18nlib/i18n.h"
 #include "./lgr/lgr.h"
 #include "./ini/inireader.h"
+#include "./ini/iniwriter.h"
 }
 
 #define EXPORT extern "C" __declspec(dllexport)
@@ -97,16 +98,29 @@ EXPORT bool InitializePlugin(DWORD version)
     }
 #endif
 
-    wchar_t langTagBuf[32] = { 0 };
-    wchar_t *langTag = NULL;
+    // wchar_t langTagBuf[32] = { 0 };
+    const wchar_t *langTag = NULL;
+    // FILE *fp = fopen("./Miangamic.ini", "r");
+    // if (fp != NULL)
+    // {
+    //     fgetws(langTagBuf, _countof(langTagBuf), fp);
+    //     langTag = langTagBuf;
+    // }
+
+    CONFIGURE cnf = { 0 };
     FILE *fp = fopen("./Miangamic.ini", "r");
     if (fp != NULL)
     {
-        fgetws(langTagBuf, _countof(langTagBuf), fp);
-        langTag = langTagBuf;
+        if (INIRead(fp, &cnf))
+        {
+            langTag = getParameterValue(&cnf, L"Lang", L"language");
+        }
+        fclose(fp);
     }
 
     ERRMSG err = InitializeI18n(langTag);
+    freeConfigure(&cnf);
+
     if (err != NULL)
     {
         logger->error(logger, err);
@@ -437,9 +451,32 @@ static void setLang(int i)
     const FOUNDFILES ffs = GetFoundFiles();
     if (ffs.n_elem <= i) return;
     MSGBOXINFO(ffs.arr[i]);
-    FILE *fp = fopen("./Miangamic.ini", "w");
+    // FILE *fp = fopen("./Miangamic.ini", "w");
+    // if (fp == NULL) return;
+    // fputws(ffs.arr[i], fp);
+    // fclose(fp);
+    // FILE *fp = fopen("./Miangamic.ini", "r+, ccs=UTF-8");
+    FILE *fp;
+    errno_t err = fopen_s(&fp, "./Miangamic.ini", "r+, ccs=UTF-8");
+    if (err == ENOENT)
+    {
+        err = fopen_s(&fp, "./Miangamic.ini", "w+, ccs=UTF-8");
+        if (err != 0)
+        {
+            return;
+        }
+    }
     if (fp == NULL) return;
-    fputws(ffs.arr[i], fp);
+    CONFIGURE cnf = { 0 };
+    if (!initConfigure(&cnf))
+    {
+        fclose(fp);
+        return;
+    }
+
+    addParameter(&cnf, L"Lang", L"language", ffs.arr[i]);
+    INIWrite(fp, &cnf);
+    freeConfigure(&cnf);
     fclose(fp);
 }
 

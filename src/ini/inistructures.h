@@ -46,6 +46,14 @@ int **initStatusMat(const CONFIGURE *pCnf);
 void freeStatusMat(int **statusMat, const CONFIGURE *pCnf);
 int sumArray(int *arr, size_t len);
 
+int pushParameter(N_SECTION *pSec, const wchar_t *key, const wchar_t *value);
+int pushSection(CONFIGURE *pCnf, const wchar_t *sectionName);
+
+int findParameter(N_SECTION *pSec, const wchar_t *key);
+int findSection(CONFIGURE *pCnf, const wchar_t *section);
+
+int addParameter(CONFIGURE *pCnf, const wchar_t *section, const wchar_t *key, const wchar_t *value);
+const wchar_t *getParameterValue(CONFIGURE *pCnf, const wchar_t *section, const wchar_t *key);
 #ifdef __cplusplus
 }
 #endif

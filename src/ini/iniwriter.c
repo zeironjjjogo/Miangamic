@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <io.h>
+
 #include "iniutils.h"
 #include "inistructures.h"
 
@@ -67,31 +69,63 @@ int INIWriteValue(FILE *fp, const char *section, const char *name, const char *v
     return 1;
 }
 
+int _findSection(const wchar_t *query, size_t queryLen, const CONFIGURE *pSec)
+{
+    if (query == NULL || pSec == NULL || pSec->sections == NULL)
+    {
+        return -1;
+    }
+
+    for (int i = 0; i < pSec->len; ++i)
+    {
+        if (wcsncmp(query, pSec->sections[i].name, queryLen) == 0)
+        {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
 int INIWrite(FILE *fp, const CONFIGURE *pConfig)
 {
-    if (fp == NULL || pConfig == NULL)
+    if (fp == NULL || pConfig == NULL || pConfig->sections == NULL)
     {
         return 0;
     }
+
+    wchar_t *result = NULL;
+    wchar_t buf[1024] = { 0 };
+
+    int **statusMat = initStatusMat(pConfig);
+    if (statusMat == NULL) return 0;
 
     FILE *tmp = NULL;
     FILE *out = tmpfile();
     if (out == NULL) return 0;
 
-    wchar_t *result = NULL;
-    wchar_t buf[1024] = { 0 };
-
     int sereved = 0;
 
     int curSectionIndex = -1;
-
-    int **statusMat = initStatusMat(pConfig);
-    if (statusMat == NULL) return 0;
+    int endWithNewLine = 0;
+    // check if the input configure has "" section
+    for (int i = 0; i < pConfig->len; ++i)
+    {
+        if (pConfig->sections[i].name == NULL) continue;
+        if (pConfig->sections[i].name[0] == L'\0')
+        {
+            curSectionIndex = i;
+        }
+    }
 
     while ((result = fgetws(buf, _countof(buf), fp)) != NULL || sereved)
     {
         wchar_t *line = buf;
-        if (existsSentinel(buf) == NULL && !feof(fp))
+        
+        endWithNewLine = existsSentinel(buf) != NULL;
+
+        // when line severed
+        if (!endWithNewLine && !feof(fp))
         {
             if (tmp == NULL)
             {
@@ -110,12 +144,13 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
             continue;
         }
 
+        // when exists severed line and this buffer ends with some sentinel.
         if (tmp != NULL && sereved)
         {
             if (result != NULL) fputws(line, tmp);
             fseek(tmp, 0L, SEEK_END);
-            size_t lineSize = ftell(tmp);
-            line = malloc(lineSize + sizeof(wchar_t));
+            size_t lineSize = ftell(tmp) + sizeof(wchar_t);
+            line = malloc(lineSize);
             if (line == NULL)
             {
                 freeStatusMat(statusMat, pConfig);
@@ -125,7 +160,7 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
             }
 
             rewind(tmp);
-            fgetws(line, (lineSize / sizeof(wchar_t)) + 1, tmp);
+            fgetws(line, lineSize / sizeof(wchar_t), tmp);
 
             sereved = 0;
             fclose(tmp);
@@ -138,87 +173,80 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
         else if (isValidSection(line))
         {
             // if the selected section has non written parameters, writes them.
-            if (curSectionIndex != -1 && sumArray(statusMat[curSectionIndex], pConfig->sections[curSectionIndex].len) != 0)
+            if (curSectionIndex != -1)
             {
-                for (int i = 0; i < pConfig->sections[curSectionIndex].len; ++i)
+                int *statusArr = statusMat[curSectionIndex];
+                N_SECTION *pCurSec = &pConfig->sections[curSectionIndex];
+
+                if (pCurSec->params != NULL && sumArray(statusArr, pCurSec->len) != 0)
                 {
-                    if (statusMat[curSectionIndex][i] != 0)
+                    for (int i = 0; i < pCurSec->len; ++i)
                     {
-                        N_PARAMETER *pParam = &pConfig->sections[curSectionIndex].params[i];
-                        fwprintf(out, L"%s=%s\n", pParam->key, pParam->value);
-                        statusMat[curSectionIndex][i] = 0;
+                        if (statusArr[i] != 0)
+                        {
+                            N_PARAMETER *pParam = &pCurSec->params[i];
+                            fwprintf(out, L"%ls=%ls\n", pParam->key, pParam->value);
+                            statusArr[i] = 0;
+                        }
                     }
                 }
             }
+
             // check if the current line matches in pConfig
             if (pConfig->sections != NULL)
             {
-                size_t nameSize = getSectionNameLen_(line) + 1;
-                wchar_t *name = malloc(nameSize * sizeof(wchar_t));
-                if (name == NULL)
-                {
-                    if (line != buf) free(line);
-                    freeStatusMat(statusMat, pConfig);
-                    if (tmp != NULL) fclose(tmp);
-                    fclose(out);
-                    return 0;
-                }
-                copySectionName_(name, nameSize, line);
-
                 curSectionIndex = -1;
+                const wchar_t *sectionNameTop = getSectionNameTop(line);
+                size_t sectionNameLen = getSectionNameLen_(line);
                 for (int i = 0; i < pConfig->len; ++i)
                 {
-                    if (wcscmp(name, pConfig->sections[i].name) == 0)
+                    if (
+                        wcslen(pConfig->sections[i].name) == sectionNameLen &&
+                        wcsncmp(pConfig->sections[i].name, sectionNameTop, sectionNameLen) == 0
+                    )
                     {
                         curSectionIndex = i;
                         break;
                     }
                 }
-                free(name);
             }
         }
         else if (isValidParameter(line) && curSectionIndex != -1)
         {
             N_SECTION *pCurSec = &pConfig->sections[curSectionIndex];
-            if (pCurSec != NULL && pCurSec->params != NULL)
+            if (pCurSec->params != NULL)
             {
-                size_t keySize = getParameterKeyLen_(line) + 1;
-                wchar_t *key = malloc(keySize * sizeof(wchar_t));
-                if (key == NULL)
-                {
-                    if (line != buf) free(line);
-                    freeStatusMat(statusMat, pConfig);
-                    if (tmp != NULL) fclose(tmp);
-                    fclose(out);
-                    return 0;
-                }
-                copyParameterKey_(key, keySize, line);
-
-                // to search key
                 int curParamIndex = -1;
-                for (int i = 0; i < pCurSec->len; ++i)
+                const wchar_t *keyTop = getParameterKeyTop(line);
+                size_t keyLen = getParameterKeyLen_(line);
+                for (int j = 0; j < pCurSec->len; ++j)
                 {
-                    if (wcscmp(key, pCurSec->params[i].key) == 0)
+                    if (
+                        wcslen(pCurSec->params[j].key) == keyLen &&
+                        wcsncmp(pCurSec->params[j].key, keyTop, keyLen) == 0
+                    )
                     {
-                        curParamIndex = i;
+                        curParamIndex = j;
                         break;
                     }
                 }
-                free(key);
 
                 // to rewrite
                 if (curParamIndex != -1)
                 {
+                    int *statusFlag = &statusMat[curSectionIndex][curParamIndex];
+                    N_PARAMETER *pParam = &pCurSec->params[curParamIndex];
+
                     const wchar_t *valueTop = getParameterValueTop_(line);
                     const wchar_t *valueEnd = getTokenSentinel(line);
                     for (wchar_t *pos = line; pos < valueTop; ++pos)
                     {
                         fputwc(*pos, out);
                     }
-                    fputws(pConfig->sections[curSectionIndex].params[curParamIndex].value, out);
+                    fputws(pParam->value, out);
                     fputws(valueEnd, out);
 
-                    statusMat[curSectionIndex][curParamIndex] = 0;
+                    *statusFlag = 0;
 
                     if (line != buf) free(line);
                     buf[0] = L'\0';
@@ -241,7 +269,30 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
     if (ferror(fp))
     {
         freeStatusMat(statusMat, pConfig);
+        fclose(out);
         return 0;
+    }
+
+    if (!endWithNewLine)
+    {
+        fputwc(L'\n', out);
+    }
+
+    if (curSectionIndex != -1)
+    {
+        N_SECTION *pSec = &pConfig->sections[curSectionIndex];
+        int sum = sumArray(statusMat[curSectionIndex], pSec->len);
+        if (sum != 0)
+        {
+            for (int j = 0; j < pSec->len; ++j)
+            {
+                if (statusMat[curSectionIndex][j] != 0)
+                {
+                    fwprintf(out, L"%ls=%ls\n", pSec->params[j].key, pSec->params[j].value);
+                    statusMat[curSectionIndex][j] = 0;
+                }
+            }
+        }
     }
 
     for (int i = 0; i < pConfig->len; ++i)
@@ -249,7 +300,7 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
         int sum = sumArray(statusMat[i], pConfig->sections[i].len);
         if (sum == pConfig->sections[i].len)
         {
-            fwprintf(out, L"[%s]\n", pConfig->sections[i].name);
+            fwprintf(out, L"[%ls]\n", pConfig->sections[i].name);
         }
         if (sum != 0)
         {
@@ -257,7 +308,7 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
             {
                 if (statusMat[i][j] != 0)
                 {
-                    fwprintf(out, L"%s=%s\n", pConfig->sections[i].params[j].key, pConfig->sections[i].params[j].value);
+                    fwprintf(out, L"%ls=%ls\n", pConfig->sections[i].params[j].key, pConfig->sections[i].params[j].value);
                     statusMat[i][j] = 0;
                 }
             }
@@ -272,9 +323,22 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
 
     rewind(out);
     rewind(fp);
+
     while (fgetws(xbuf, _countof(xbuf), out) != NULL)
     {
         fputws(xbuf, fp);
     }
+    fflush(fp);
+
+    int fd = _fileno(fp);
+    errno_t err = _chsize_s(fd, ftell(fp));
+    if (err != 0)
+    {
+        fclose(out);
+        return 0;
+    }
+
+    fclose(out);
+
     return 1;
 }
