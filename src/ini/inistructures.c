@@ -139,7 +139,7 @@ void freeConfigure(CONFIGURE *pCnf)
     }
 }
 
-void printParameter(N_PARAMETER *pParam)
+void printParameter(const N_PARAMETER *pParam)
 {
     if (pParam == NULL)
     {
@@ -147,10 +147,10 @@ void printParameter(N_PARAMETER *pParam)
         return;
     }
 
-    wprintf(L"\t\t\"%s\" = \"%s\"\n", pParam->key, pParam->value);
+    wprintf(L"\t\t\"%ls\" = \"%ls\"\n", pParam->key, pParam->value);
 }
 
-void printSection(N_SECTION *pSection)
+void printSection(const N_SECTION *pSection)
 {
     if (pSection == NULL)
     {
@@ -158,7 +158,7 @@ void printSection(N_SECTION *pSection)
         return;
     }
 
-    wprintf(L"\t[%s] (count = %zu; len = %zu;) {\n", pSection->name, pSection->count, pSection->len);
+    wprintf(L"\t[%ls] (count = %zu; len = %zu;) {\n", pSection->name, pSection->count, pSection->len);
 
     if (pSection->params == NULL)
     {
@@ -174,7 +174,7 @@ void printSection(N_SECTION *pSection)
     wprintf(L"\t}\n");
 }
 
-void printConfigure(CONFIGURE *pCnf)
+void printConfigure(const CONFIGURE *pCnf)
 {
     if (pCnf == NULL)
     {
@@ -308,7 +308,7 @@ int pushSection(CONFIGURE *pCnf, const wchar_t *sectionName)
     return 1;
 }
 
-int findParameter(N_SECTION *pSec, const wchar_t *key)
+int findParameter(const N_SECTION *pSec, const wchar_t *key)
 {
     if (pSec == NULL || pSec->params == NULL || key == NULL)
     {
@@ -325,7 +325,7 @@ int findParameter(N_SECTION *pSec, const wchar_t *key)
     return -1;
 }
 
-int findSection(CONFIGURE *pCnf, const wchar_t *section)
+int findSection(const CONFIGURE *pCnf, const wchar_t *section)
 {
     if (pCnf == NULL || pCnf->sections == NULL || section == NULL)
     {
@@ -391,7 +391,7 @@ int replaceValue(N_PARAMETER *pParam, const wchar_t *value)
     return 1;
 }
 
-const wchar_t *getParameterValue(CONFIGURE *pCnf, const wchar_t *section, const wchar_t *key)
+const wchar_t *getParameterValue(const CONFIGURE *pCnf, const wchar_t *section, const wchar_t *key)
 {
     if (pCnf == NULL || pCnf->sections == NULL || section == NULL || key == NULL)
     {
@@ -478,7 +478,7 @@ void freeStatusMat(int **statusMat, const CONFIGURE *pCnf)
     statusMat = NULL;
 }
 
-int sumArray(int *arr, size_t len)
+int sumArray(const int *arr, size_t len)
 {
     if (arr == NULL) return 0;
     int sum = 0;

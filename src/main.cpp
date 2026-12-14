@@ -489,6 +489,8 @@ static void cnfmenu_callback(HWND hwnd, HINSTANCE dll_hinst)
     }
 
     DLGPARAMS params = {
+        hwnd,
+        PROJECT_NAMEW,
         GetI18nText(wcsDlgComboBoxTitle, _countof(wcsDlgComboBoxTitle), "DIALOG", "title"),
         (const wchar_t **)arr,
         (int)ffs.n_elem,
@@ -503,7 +505,7 @@ static void cnfmenu_callback(HWND hwnd, HINSTANCE dll_hinst)
         return;
     }
     // ShowDlg(GetI18nText(wcsDlgComboBoxTitle, _countof(wcsDlgComboBoxTitle), "DIALOG", "title"), (const wchar_t **)arr, ffs.n_elem, 0, dll_hinst, &setLang);
-    if (MessageBoxW(hwnd, L"Do you want this to Reboot?", L"Miangamic: Suggest", MB_OKCANCEL) == IDOK)
+    if (MessageBoxW(hwnd, L"Do you want to restart the app?", L"Miangamic: Suggest", MB_OKCANCEL) == IDOK)
     {
         hEdit->restart_host_app();
     }

@@ -74,7 +74,7 @@ static int setFoundFile(const FPNAME fileName)
             return 0;
         }
 
-        wcsncpy_s(tmp, newSize, g_FoundFiles.arr, g_FoundFiles.n_elem);
+        wcsncpy_s((wchar_t *)tmp, newSize, (const wchar_t *)g_FoundFiles.arr, g_FoundFiles.n_elem);
 
         g_FoundFiles.n_alloc = newSize;
         free(g_FoundFiles.arr);

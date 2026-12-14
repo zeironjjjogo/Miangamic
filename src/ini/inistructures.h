@@ -45,9 +45,9 @@ void freeParameter(N_PARAMETER *pParam);
 void freeSection(N_SECTION *pSec);
 void freeConfigure(CONFIGURE *pCnf);
 
-void printParameter(N_PARAMETER *pParam);
-void printSection(N_SECTION *pSection);
-void printConfigure(CONFIGURE *pCnf);
+void printParameter(const N_PARAMETER *pParam);
+void printSection(const N_SECTION *pSection);
+void printConfigure(const CONFIGURE *pCnf);
 
 int resizeParameters(N_SECTION *pSec);
 int resizeSections(CONFIGURE *pCnf);
@@ -55,15 +55,15 @@ int resizeSections(CONFIGURE *pCnf);
 int pushParameter(N_SECTION *pSec, const wchar_t *key, const wchar_t *value);
 int pushSection(CONFIGURE *pCnf, const wchar_t *sectionName);
 
-int findParameter(N_SECTION *pSec, const wchar_t *key);
-int findSection(CONFIGURE *pCnf, const wchar_t *section);
+int findParameter(const N_SECTION *pSec, const wchar_t *key);
+int findSection(const CONFIGURE *pCnf, const wchar_t *section);
 
-const wchar_t *getParameterValue(CONFIGURE *pCnf, const wchar_t *section, const wchar_t *key);
+const wchar_t *getParameterValue(const CONFIGURE *pCnf, const wchar_t *section, const wchar_t *key);
 int setParameterValue(CONFIGURE *pCnf, const wchar_t *section, const wchar_t *key, const wchar_t *value);
 
 int **initStatusMat(const CONFIGURE *pCnf);
 void freeStatusMat(int **statusMat, const CONFIGURE *pCnf);
-int sumArray(int *arr, size_t len);
+int sumArray(const int *arr, size_t len);
 
 #ifdef __cplusplus
 }

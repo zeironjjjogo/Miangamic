@@ -27,14 +27,13 @@ source = "i18n/ja-JP.Miangamic.ini"
 destination = "Plugin/Miangamic/i18n/en.Miangamic.ini"
 source = "i18n/en.Miangamic.ini"
 
-[artifacts.Miangamic-aul2-EN]
-destination = "Language/Miangamic/English.Miangamic.aul2"
-source = "./English.miangamic.aul2"
-
-[artifacts.englishv2-aul2-EN]
-destination = "Language/Englishv2.aul2"
-source = "./Englishv2.aul2"
-
-[artifacts.Miangamic-dlg]
-destination = "../miangamic_dialog.dll"
+[artifacts.miangamic-dlg]
+destination = "../Miangamic-dlg.dll"
 source = "./miangamic-dlg/x64/Debug/miangamic_dialog.dll"
+
+
+#[artifacts.Miangamic-dlg.profiles.debug]
+#source = "./miangamic-dlg/x64/Debug/miangamic_dialog.dll"
+
+#[artifacts.Miangamic-dlg.profiles.release]
+#source = "./miangamic-dlg/x64/Release/miangamic_dialog.dll"
