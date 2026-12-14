@@ -27,28 +27,15 @@ TEST(MiangamicTest, ReadINITest)
     printConfigure(&cnf);
 }
 
-
-TEST(MiangamicTest, CharMapCheck)
-{
-    const wchar_t* a = L"番目";
-    const wchar_t* b = L"\u756A\u76EE";
-
-    printf("%04X %04X\n",
-        (unsigned int)a[0], (unsigned int)a[1]);
-
-    printf("%04X %04X\n",
-        (unsigned int)b[0], (unsigned int)b[1]);
-}
-
 TEST(MiangamicTest, WriteINITest)
 {
     FILE *fp = fopen("C:\\coding\\miangamic\\test\\wtest.ini", "r+, ccs=UTF-8");
     ASSERT_NE(fp, (FILE *)NULL);
     CONFIGURE cnf = { 0 };
     ASSERT_EQ(initConfigure(&cnf), 1);
-    ASSERT_EQ(addParameter(&cnf, L"NewSection", L"inAddedSection", L"suceeded"), 1);
-    ASSERT_EQ(addParameter(&cnf, L"ResizeTest", L"item1", L"11番目"), 1);
-    ASSERT_EQ(addParameter(&cnf, L"", L"inAnonymousSecion", L""), 1);
+    ASSERT_EQ(setParameterValue(&cnf, L"NewSection", L"inAddedSection", L"suceeded"), 1);
+    ASSERT_EQ(setParameterValue(&cnf, L"ResizeTest", L"item1", L"11番目"), 1);
+    ASSERT_EQ(setParameterValue(&cnf, L"", L"inAnonymousSecion", L""), 1);
     printConfigure(&cnf);
     ASSERT_EQ(INIWrite(fp, &cnf), 1);
     fclose(fp);
@@ -75,9 +62,9 @@ TEST(MiangamicTest, RoundTripReadModifyWriteTest)
     ASSERT_EQ(INIRead(fp, &cnf), 1);
 
     // Step 2: 既存キーの更新 & 新規キー・セクション追加
-    ASSERT_EQ(addParameter(&cnf, L"General", L"app_name", L"Miangamic Updated"), 1);
-    ASSERT_EQ(addParameter(&cnf, L"ResizeTest", L"item5", L"5番目（更新済み）"), 1);
-    ASSERT_EQ(addParameter(&cnf, L"ExtraSection", L"extra_key", L"extra_value"), 1);
+    ASSERT_EQ(setParameterValue(&cnf, L"General", L"app_name", L"Miangamic Updated"), 1);
+    ASSERT_EQ(setParameterValue(&cnf, L"ResizeTest", L"item5", L"5番目（更新済み）"), 1);
+    ASSERT_EQ(setParameterValue(&cnf, L"ExtraSection", L"extra_key", L"extra_value"), 1);
 
     // Step 3: ファイル先頭に戻して書き出し
     rewind(fp);
@@ -118,9 +105,9 @@ TEST(MiangamicTest, InlineCommentAndShrinkFileTest)
     ASSERT_EQ(initConfigure(&cnf), 1);
 
     // インラインコメント付きの行を更新
-    ASSERT_EQ(addParameter(&cnf, L"TrimTest", L"inline_comment_key", L"更新後の値"), 1);
+    ASSERT_EQ(setParameterValue(&cnf, L"TrimTest", L"inline_comment_key", L"更新後の値"), 1);
     // 約1200文字あった長文を極端に短い文字列に書き換えてファイルサイズを大幅に縮小させる
-    ASSERT_EQ(addParameter(&cnf, L"LongLineTest", L"long_text", L"SHORT"), 1);
+    ASSERT_EQ(setParameterValue(&cnf, L"LongLineTest", L"long_text", L"SHORT"), 1);
 
     ASSERT_EQ(INIWrite(fp, &cnf), 1);
     fclose(fp);

@@ -27,12 +27,19 @@ typedef struct INIConfigure
     N_SECTION *sections;
 } CONFIGURE;
 
+/*
+    init    allocate memories
+    free    free memories
+    print   output elements to stdout
+
+    resize  reallocate memories
+    push    append elements
+    find    find elements
+*/
+
 int initParameter(N_PARAMETER *pParam, size_t keySizeInWords, size_t valueSizeInWords);
 int initSection(N_SECTION *pSec, size_t nameSizeInWords);
 int initConfigure(CONFIGURE *pCnf);
-
-int resizeParameters(N_SECTION *pSec);
-int resizeSections(CONFIGURE *pCnf);
 
 void freeParameter(N_PARAMETER *pParam);
 void freeSection(N_SECTION *pSec);
@@ -42,9 +49,8 @@ void printParameter(N_PARAMETER *pParam);
 void printSection(N_SECTION *pSection);
 void printConfigure(CONFIGURE *pCnf);
 
-int **initStatusMat(const CONFIGURE *pCnf);
-void freeStatusMat(int **statusMat, const CONFIGURE *pCnf);
-int sumArray(int *arr, size_t len);
+int resizeParameters(N_SECTION *pSec);
+int resizeSections(CONFIGURE *pCnf);
 
 int pushParameter(N_SECTION *pSec, const wchar_t *key, const wchar_t *value);
 int pushSection(CONFIGURE *pCnf, const wchar_t *sectionName);
@@ -52,8 +58,13 @@ int pushSection(CONFIGURE *pCnf, const wchar_t *sectionName);
 int findParameter(N_SECTION *pSec, const wchar_t *key);
 int findSection(CONFIGURE *pCnf, const wchar_t *section);
 
-int addParameter(CONFIGURE *pCnf, const wchar_t *section, const wchar_t *key, const wchar_t *value);
 const wchar_t *getParameterValue(CONFIGURE *pCnf, const wchar_t *section, const wchar_t *key);
+int setParameterValue(CONFIGURE *pCnf, const wchar_t *section, const wchar_t *key, const wchar_t *value);
+
+int **initStatusMat(const CONFIGURE *pCnf);
+void freeStatusMat(int **statusMat, const CONFIGURE *pCnf);
+int sumArray(int *arr, size_t len);
+
 #ifdef __cplusplus
 }
 #endif

@@ -5,6 +5,8 @@ if (NOT MSVC OR NOT WIN32)
     message(FATAL_ERROR "This project is only for using MSVC on windows.")
 endif()
 
+add_compile_options(/utf-8)
+
 include(CTest)
 
 enable_testing()

@@ -69,22 +69,77 @@ int INIWriteValue(FILE *fp, const char *section, const char *name, const char *v
     return 1;
 }
 
-int _findSection(const wchar_t *query, size_t queryLen, const CONFIGURE *pSec)
+int findParameter_ql(const wchar_t *query, size_t queryLen, const N_SECTION *pSec)
 {
-    if (query == NULL || pSec == NULL || pSec->sections == NULL)
+    if (query == NULL || pSec == NULL || pSec->params == NULL)
     {
         return -1;
     }
 
-    for (int i = 0; i < pSec->len; ++i)
+    for (int j = 0; j < pSec->len; ++j)
     {
-        if (wcsncmp(query, pSec->sections[i].name, queryLen) == 0)
+        if (pSec->params[j].key == NULL) continue;
+        if (
+            wcslen(pSec->params[j].key) == queryLen &&
+            wcsncmp(pSec->params[j].key, query, queryLen) == 0
+        )
+        {
+            return j;
+        }
+    }
+
+    return -1;
+}
+
+int findSection_ql(const wchar_t *query, size_t queryLen, const CONFIGURE *pCnf)
+{
+    if (query == NULL || pCnf == NULL || pCnf->sections == NULL)
+    {
+        return -1;
+    }
+
+    for (int i = 0; i < pCnf->len; ++i)
+    {
+        if (pCnf->sections[i].name == NULL) continue;
+        if (
+            wcslen(pCnf->sections[i].name) == queryLen &&
+            wcsncmp(pCnf->sections[i].name, query, queryLen) == 0
+        )
         {
             return i;
         }
     }
 
     return -1;
+}
+
+int writeParameterLine(FILE *fp, const N_PARAMETER *pParam)
+{
+    if (fp == NULL || pParam == NULL || pParam->key == NULL || pParam->value == NULL)
+    {
+        return 0;
+    }
+
+    return fwprintf_s(fp, L"%ls=%ls\n", pParam->key, pParam->value);
+}
+
+int writeRemaining(FILE *fp, const N_SECTION *pSec, int *statusArr)
+{
+    if (fp == NULL || pSec == NULL || pSec->params == NULL || statusArr == NULL)
+    {
+        return -1;
+    }
+
+    for (int j = 0; j < pSec->len; ++j)
+    {
+        if (statusArr[j] != 0)
+        {
+            writeParameterLine(fp, &pSec->params[j]);
+            statusArr[j] = 0;
+        }
+    }
+
+    return 0;
 }
 
 int INIWrite(FILE *fp, const CONFIGURE *pConfig)
@@ -102,25 +157,24 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
 
     FILE *tmp = NULL;
     FILE *out = tmpfile();
-    if (out == NULL) return 0;
+    if (out == NULL)
+    {
+        freeStatusMat(statusMat, pConfig);
+        return 0;
+    }
 
     int sereved = 0;
 
     int curSectionIndex = -1;
     int endWithNewLine = 0;
+    size_t n_lines = 0;
     // check if the input configure has "" section
-    for (int i = 0; i < pConfig->len; ++i)
-    {
-        if (pConfig->sections[i].name == NULL) continue;
-        if (pConfig->sections[i].name[0] == L'\0')
-        {
-            curSectionIndex = i;
-        }
-    }
+    curSectionIndex = findSection(pConfig, L"");
 
     while ((result = fgetws(buf, _countof(buf), fp)) != NULL || sereved)
     {
         wchar_t *line = buf;
+        ++n_lines;
         
         endWithNewLine = existsSentinel(buf) != NULL;
 
@@ -180,35 +234,16 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
 
                 if (pCurSec->params != NULL && sumArray(statusArr, pCurSec->len) != 0)
                 {
-                    for (int i = 0; i < pCurSec->len; ++i)
-                    {
-                        if (statusArr[i] != 0)
-                        {
-                            N_PARAMETER *pParam = &pCurSec->params[i];
-                            fwprintf(out, L"%ls=%ls\n", pParam->key, pParam->value);
-                            statusArr[i] = 0;
-                        }
-                    }
+                    writeRemaining(out, pCurSec, statusArr);
                 }
             }
 
             // check if the current line matches in pConfig
             if (pConfig->sections != NULL)
             {
-                curSectionIndex = -1;
                 const wchar_t *sectionNameTop = getSectionNameTop(line);
                 size_t sectionNameLen = getSectionNameLen_(line);
-                for (int i = 0; i < pConfig->len; ++i)
-                {
-                    if (
-                        wcslen(pConfig->sections[i].name) == sectionNameLen &&
-                        wcsncmp(pConfig->sections[i].name, sectionNameTop, sectionNameLen) == 0
-                    )
-                    {
-                        curSectionIndex = i;
-                        break;
-                    }
-                }
+                curSectionIndex = findSection_ql(sectionNameTop, sectionNameLen, pConfig);
             }
         }
         else if (isValidParameter(line) && curSectionIndex != -1)
@@ -216,20 +251,9 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
             N_SECTION *pCurSec = &pConfig->sections[curSectionIndex];
             if (pCurSec->params != NULL)
             {
-                int curParamIndex = -1;
                 const wchar_t *keyTop = getParameterKeyTop(line);
                 size_t keyLen = getParameterKeyLen_(line);
-                for (int j = 0; j < pCurSec->len; ++j)
-                {
-                    if (
-                        wcslen(pCurSec->params[j].key) == keyLen &&
-                        wcsncmp(pCurSec->params[j].key, keyTop, keyLen) == 0
-                    )
-                    {
-                        curParamIndex = j;
-                        break;
-                    }
-                }
+                int curParamIndex = findParameter_ql(keyTop, keyLen, pCurSec);
 
                 // to rewrite
                 if (curParamIndex != -1)
@@ -273,7 +297,7 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
         return 0;
     }
 
-    if (!endWithNewLine)
+    if (!endWithNewLine && n_lines != 0)
     {
         fputwc(L'\n', out);
     }
@@ -284,14 +308,7 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
         int sum = sumArray(statusMat[curSectionIndex], pSec->len);
         if (sum != 0)
         {
-            for (int j = 0; j < pSec->len; ++j)
-            {
-                if (statusMat[curSectionIndex][j] != 0)
-                {
-                    fwprintf(out, L"%ls=%ls\n", pSec->params[j].key, pSec->params[j].value);
-                    statusMat[curSectionIndex][j] = 0;
-                }
-            }
+            writeRemaining(out, pSec, statusMat[curSectionIndex]);
         }
     }
 
@@ -300,18 +317,11 @@ int INIWrite(FILE *fp, const CONFIGURE *pConfig)
         int sum = sumArray(statusMat[i], pConfig->sections[i].len);
         if (sum == pConfig->sections[i].len)
         {
-            fwprintf(out, L"[%ls]\n", pConfig->sections[i].name);
+            fwprintf_s(out, L"[%ls]\n", pConfig->sections[i].name);
         }
         if (sum != 0)
         {
-            for (int j = 0; j < pConfig->sections[i].len; ++j)
-            {
-                if (statusMat[i][j] != 0)
-                {
-                    fwprintf(out, L"%ls=%ls\n", pConfig->sections[i].params[j].key, pConfig->sections[i].params[j].value);
-                    statusMat[i][j] = 0;
-                }
-            }
+            writeRemaining(out, &pConfig->sections[i], statusMat[i]);
         }
     }
 
