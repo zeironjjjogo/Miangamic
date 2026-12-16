@@ -12,6 +12,7 @@ Miangamicは.txtファイルから改行区切りでテキストオブジェク�
 2つ目のオブジェクト\n2つ目のオブジェクトの2行目
 3つ目のオブジェクト\n3つ目のオブジェクトの2行目\n3つ目のオブジェクトの3行目
 ```
+
 > [!NOTE]
 > UTF-8で保存してください。それ以外で保存すると文字化けが発生します。
 
@@ -26,6 +27,9 @@ Miangamicは.txtファイルから改行区切りでテキストオブジェク�
 4へ...
 
 4. 挿入したいテキストが書かれた.txtファイルを選択。
+
+### 例
+![example.png](./example.png)
 
 ## 使わせていただいたもの
 [AviUtl2 ExEdit Plugin SDK](https://spring-fragrance.mints.ne.jp/aviutl/)
