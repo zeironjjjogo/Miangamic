@@ -489,6 +489,7 @@ static void cnfmenu_callback(HWND hwnd, HINSTANCE dll_hinst)
     }
 
     DLGPARAMS params = {
+        dll_hinst,
         hwnd,
         PROJECT_NAMEW,
         GetI18nText(wcsDlgComboBoxTitle, _countof(wcsDlgComboBoxTitle), "DIALOG", "title"),
@@ -501,10 +502,10 @@ static void cnfmenu_callback(HWND hwnd, HINSTANCE dll_hinst)
     free(arr);
     if (result != IDOK)
     {
-        (result == -1) ? LGRE(L"Failed to create a setting dialog.") : (void)0;
+        (result == -1) ? showLastWINAPIError(L"Failed to create a setting dialog. %s") : (void)0;
         return;
     }
-    // ShowDlg(GetI18nText(wcsDlgComboBoxTitle, _countof(wcsDlgComboBoxTitle), "DIALOG", "title"), (const wchar_t **)arr, ffs.n_elem, 0, dll_hinst, &setLang);
+    
     if (MessageBoxW(hwnd, L"Do you want to restart the app?", L"Miangamic: Suggest", MB_OKCANCEL) == IDOK)
     {
         hEdit->restart_host_app();

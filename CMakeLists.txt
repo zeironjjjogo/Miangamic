@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 4.3)
-project(Miangamic VERSION 0.0.1 LANGUAGES CXX)
+project(Miangamic VERSION 0.0.1 LANGUAGES CXX RC)
 
 if (NOT MSVC OR NOT WIN32)
     message(FATAL_ERROR "This project is only for using MSVC on windows.")
@@ -18,14 +18,14 @@ if (BUILD_TESTING)
     add_subdirectory(${CMAKE_SOURCE_DIR}/test)
 endif()
 
-include_directories(${CMAKE_SOURCE_DIR}/miangamic-dlg)
-link_directories(${CMAKE_SOURCE_DIR}/miangamic-dlg/x64/Debug)
+add_subdirectory(${CMAKE_SOURCE_DIR}/miangamic-dlg)
 
 include_directories(${CMAKE_SOURCE_DIR}/aviutl2_sdk_mirror/include)
 add_library(
     ${PROJECT_NAME} SHARED
     src/main.cpp
     src/covenc.cpp
+    ${Miangamic_dialog_RC}
 )
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
 target_compile_options(${PROJECT_NAME} PRIVATE /utf-8)

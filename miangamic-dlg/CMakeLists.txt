@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 4.0)
+project(miangamic_dialog LANGUAGES CXX)
+set(Miangamic_dialog_RC ${CMAKE_CURRENT_SOURCE_DIR}/miangamic_dialog.rc PARENT_SCOPE)
+add_library(${PROJECT_NAME} STATIC miangamic_dialog.cpp MiangamicDlg.h)
+target_precompile_headers(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/pch.h)
+target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
+target_compile_definitions(${PROJECT_NAME} PRIVATE UNICODE _UNICODE)

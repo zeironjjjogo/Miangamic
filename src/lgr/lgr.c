@@ -34,8 +34,7 @@ int SetTargetOutputStream(LGR_LEVEL level, FILE *fp)
     if (n_otgts >= _countof(otgts)) return -1;
     otgts[n_otgts].flag.level = level;
     otgts[n_otgts].target.fp = fp;
-    n_otgts++;
-    return n_otgts - 1;
+    return n_otgts++;
 }
 
 int SetTargetOutputFuction(LGR_LEVEL level, OTGT_FUNC func)
@@ -44,8 +43,7 @@ int SetTargetOutputFuction(LGR_LEVEL level, OTGT_FUNC func)
     otgts[n_otgts].flag.separated.lev = level;
     otgts[n_otgts].flag.separated.mode = 1;
     otgts[n_otgts].target.func = func;
-    n_otgts++;
-    return n_otgts - 1;
+    return n_otgts++;
 }
 
 void CloseTargetOutputStream()
@@ -92,7 +90,7 @@ void showLastWINAPIError(const wchar_t *msgFmt)
         NULL
     ) == 0)
     {
-        LGRFE(L"Failed to format WINAPI error (code: %d). << \"%s\"", err, msgFmt);
+        LGRFE(L"Failed to format WINAPI error (code: %d). << (code: %d)\"%s\"", GetLastError(), err, msgFmt);
         return;
     }
 

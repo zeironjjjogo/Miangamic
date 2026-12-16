@@ -3,7 +3,7 @@
 [project]
 id = "Miangamic"
 name = "Miangamic"
-version = "0.0.0-alpha"
+version = "0.1.0-alpha"
 
 [development]
 aviutl2_version = "latest"
@@ -26,14 +26,3 @@ source = "i18n/ja-JP.Miangamic.ini"
 [artifacts.Miangamic-i18n_EN]
 destination = "Plugin/Miangamic/i18n/en.Miangamic.ini"
 source = "i18n/en.Miangamic.ini"
-
-[artifacts.miangamic-dlg]
-destination = "../Miangamic-dlg.dll"
-source = "./miangamic-dlg/x64/Debug/miangamic_dialog.dll"
-
-
-#[artifacts.Miangamic-dlg.profiles.debug]
-#source = "./miangamic-dlg/x64/Debug/miangamic_dialog.dll"
-
-#[artifacts.Miangamic-dlg.profiles.release]
-#source = "./miangamic-dlg/x64/Release/miangamic_dialog.dll"
