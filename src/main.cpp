@@ -19,6 +19,7 @@ extern "C" {
 #include "./ini/inireader.h"
 #include "./ini/iniwriter.h"
 }
+#include "./dllutl.h"
 
 #define EXPORT extern "C" __declspec(dllexport)
 
@@ -26,6 +27,8 @@ extern "C" {
 #define PRE_PROJNAMEW(x, y) x ## y
 #define MID_PROJNAMEW(x, y) PRE_PROJNAMEW(x, y)
 #define PROJECT_NAMEW MID_PROJNAMEW(L, PROJECT_NAME)
+
+#define INIFILENAME L"Miangamic.ini"
 
 #define MSGBOXINFO(msg) MessageBoxW(NULL, msg, PROJECT_NAMEW L": Info", MB_OK)
 #define MSGBOXERR(msg) MessageBoxW(NULL, msg, PROJECT_NAMEW L": Error", MB_OK)
@@ -39,6 +42,9 @@ EDIT_HANDLE *hEdit = NULL;
 wchar_t wcsTableInfoBuf[128] = { 0 };
 wchar_t wcsMenuTextBuf[2][256] = { 0 };
 wchar_t wcsConfigMenuTextBuf[128] = { 0 };
+
+wchar_t wcsDLLDirBuf[MAX_PATH] = { 0 };
+wchar_t wcsINIFilePathBuf[MAX_PATH] = { 0 };
 
 HMODULE hDlgDLL = NULL;
 
@@ -86,6 +92,17 @@ EXPORT void InitializeLogger(LOG_HANDLE *handle)
 EXPORT void InitializeConfig(CONFIG_HANDLE *config_handle)
 {
     config = config_handle;
+    if (!GetDLLDir(L"Miangamic.aux2", wcsDLLDirBuf, _countof(wcsDLLDirBuf)))
+    {
+        LGRW(L"Failed to get the dll directory.");
+        const wchar_t curDir[] = L".\\";
+        for (int i = 0; i < _countof(curDir); ++i)
+        {
+            wcsDLLDirBuf[i] = curDir[i];
+        }
+    }
+    wcscpy_s(wcsINIFilePathBuf, _countof(wcsINIFilePathBuf), wcsDLLDirBuf);
+    LGRFI(L"DLL dir: %ls", wcsDLLDirBuf);
 }
 
 EXPORT bool InitializePlugin(DWORD version)
@@ -100,7 +117,15 @@ EXPORT bool InitializePlugin(DWORD version)
 
     const wchar_t *langTag = NULL;
     CONFIGURE cnf = { 0 };
-    FILE *fp = fopen("./Miangamic.ini", "r");
+    errno_t err_n = wcscat_s(wcsINIFilePathBuf, _countof(wcsINIFilePathBuf), INIFILENAME);
+    if (err_n != 0)
+    {
+        LGRE(L"Failed to concat the ini file name with the dll path.");
+        return false;
+    }
+    LGRFI(L"INI file path: %ls", wcsINIFilePathBuf);
+    // FILE *fp = fopen("./Miangamic.ini", "r");
+    FILE *fp = _wfopen(wcsINIFilePathBuf, L"r, ccs=UTF-8");
     if (fp != NULL)
     {
         if (INIRead(fp, &cnf))
@@ -443,16 +468,24 @@ static void setLang(int i)
     const FOUNDFILES ffs = GetFoundFiles();
     if (ffs.n_elem <= i) return;
     FILE *fp;
-    errno_t err = fopen_s(&fp, "./Miangamic.ini", "r+, ccs=UTF-8");
+    // errno_t err = fopen_s(&fp, "./Miangamic.ini", "r+, ccs=UTF-8");
+    errno_t err = _wfopen_s(&fp, wcsINIFilePathBuf, L"r+, ccs=UTF-8");
     if (err == ENOENT)
     {
-        err = fopen_s(&fp, "./Miangamic.ini", "w+, ccs=UTF-8");
+        LGRW(L"Failed to open ./Miangamic.ini with ENOENT");
+        // err = fopen_s(&fp, "./Miangamic.ini", "w+, ccs=UTF-8");
+        err = _wfopen_s(&fp, wcsINIFilePathBuf, L"w+, ccs=UTF-8");
         if (err != 0)
         {
+            LGRFE(L"Failed to create ./Miangamic.ini with %d", err);
             return;
         }
     }
-    if (fp == NULL) return;
+    if (fp == NULL)
+    {
+        LGRFE(L"Failed to open ./Miangamic.ini with %d", err);
+        return;
+    }
     CONFIGURE cnf = { 0 };
     if (!initConfigure(&cnf))
     {
