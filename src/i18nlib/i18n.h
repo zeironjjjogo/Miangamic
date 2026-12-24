@@ -20,6 +20,7 @@ ERRMSG InitializeI18n(const wchar_t *priorLangTag);
 void UninitializeI18n(void);
 const wchar_t *GetI18nText(wchar_t *buf, size_t n_strBuf, const char *section, const char *key);
 const FOUNDFILES GetFoundFiles();
+int GetSelectedFile();
 
 #ifdef __cplusplus
 }

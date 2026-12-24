@@ -528,7 +528,7 @@ static void cnfmenu_callback(HWND hwnd, HINSTANCE dll_hinst)
         GetI18nText(wcsDlgComboBoxTitle, _countof(wcsDlgComboBoxTitle), "DIALOG", "title"),
         (const wchar_t **)arr,
         (int)ffs.n_elem,
-        0,
+        (GetSelectedFile() != -1) ? GetSelectedFile() : 0,
         &setLang
     };
     INT_PTR result = ShowDlg(&params);

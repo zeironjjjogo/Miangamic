@@ -45,9 +45,11 @@ FOUNDFILES g_FoundFiles = {
     0,
     NULL
 };
+int g_SelectedFileIndex = -1;
 
 static int initFoundFile()
 {
+    g_SelectedFileIndex = -1;
     g_FoundFiles.n_alloc = 4;
     g_FoundFiles.arr = calloc(g_FoundFiles.n_alloc, sizeof(FPNAME));
     if (g_FoundFiles.arr == NULL)
@@ -89,6 +91,11 @@ static int setFoundFile(const FPNAME fileName)
 const FOUNDFILES GetFoundFiles()
 {
     return g_FoundFiles;
+}
+
+int GetSelectedFile()
+{
+    return g_SelectedFileIndex;
 }
 
 static wchar_t *conv2cwstr(const WSTRWL wswl)
@@ -529,6 +536,8 @@ ERR_HANDLED static errno_t findLangFile(const wchar_t *priorLangTag)
         return 258;
     }
 
+    int count = 0;
+
     do {
         LGRFI(L"File found.: %s", ffd.cFileName);
         if (wcscmp(ffd.cFileName, L".") == 0 || wcscmp(ffd.cFileName, L"..") == 0) continue;
@@ -553,7 +562,9 @@ ERR_HANDLED static errno_t findLangFile(const wchar_t *priorLangTag)
                 LGRFE(L"Failed to copy a file name: \"%s\". Reason: %s", ffd.cFileName, _wcserror(err));
                 break;
             }
+            g_SelectedFileIndex = count;
         }
+        ++count;
     } while (FindNextFileW(hFind, &ffd));
 
     FindClose(hFind);
