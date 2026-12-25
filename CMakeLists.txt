@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 4.3)
-project(Miangamic VERSION 0.0.1 LANGUAGES CXX RC)
+project(Miangamic VERSION 0.1.1 LANGUAGES CXX RC)
 
 if (NOT MSVC OR NOT WIN32)
     message(FATAL_ERROR "This project is only for using MSVC on windows.")
@@ -7,15 +7,17 @@ endif()
 
 add_compile_options(/utf-8)
 
-include(CTest)
-
-enable_testing()
 add_subdirectory(${CMAKE_SOURCE_DIR}/src/lgr)
 add_subdirectory(${CMAKE_SOURCE_DIR}/src/ini)
 add_subdirectory(${CMAKE_SOURCE_DIR}/src/i18nlib)
 
+if (CMAKE_BUILD_TYPE STREQUAL Debug)
+include(CTest)
+
+enable_testing()
 if (BUILD_TESTING)
     add_subdirectory(${CMAKE_SOURCE_DIR}/test)
+endif()
 endif()
 
 add_subdirectory(${CMAKE_SOURCE_DIR}/miangamic-dlg)

@@ -85,7 +85,7 @@ void showLastWINAPIError(const wchar_t *msgFmt)
         NULL,
         err,
         MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-        msgBuf,
+        (LPWSTR)&msgBuf,
         0,
         NULL
     ) == 0)
